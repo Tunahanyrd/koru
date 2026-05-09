@@ -14,7 +14,18 @@ import (
 
 func runExport(args []string) error {
 	flags := flag.NewFlagSet("export", flag.ContinueOnError)
-	dataDir := flags.String("data-dir", ".koru", "koru data directory")
+
+	dataDir := flags.String(
+		"data-dir",
+		".koru",
+		"koru data directory",
+	)
+
+	overwrite := flags.Bool(
+		"overwrite",
+		false,
+		"overwrite existing files",
+	)
 
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -47,7 +58,7 @@ func runExport(args []string) error {
 	repo := db.NewDocumentRepository(database)
 	service := document.NewService(&storage, repo, nil, nil)
 
-	if err := service.Export(ctx, documentID, outDir); err != nil {
+	if err := service.Export(ctx, documentID, outDir, *overwrite); err != nil {
 		return err
 	}
 

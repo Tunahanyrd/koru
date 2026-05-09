@@ -152,7 +152,11 @@ func textContent(result *ocr.ExtractResult) string {
 	return result.Text
 }
 
-func (s *Service) Export(ctx context.Context, documentID int64, outDir string) error {
+func (s *Service) Export(ctx context.Context, documentID int64, outDir string, overwrite bool) error {
+	var (
+		file *os.File
+		err  error
+	)
 	if err := s.validate(); err != nil {
 		return err
 	}
@@ -171,7 +175,17 @@ func (s *Service) Export(ctx context.Context, documentID int64, outDir string) e
 
 	outPath := filepath.Join(outDir, doc.DisplayName)
 
-	file, err := os.Create(outPath)
+	if overwrite {
+		file, err = os.OpenFile(
+			outPath,
+			os.O_CREATE|os.O_WRONLY|os.O_TRUNC,
+			0644,
+		)
+	} else {
+		file, err = os.OpenFile(outPath,
+			os.O_CREATE|os.O_EXCL|os.O_WRONLY,
+			0644)
+	}
 	if err != nil {
 		return err
 	}
