@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"docstore/internal/app"
+	"koru/internal/app"
 )
 
 func main() {

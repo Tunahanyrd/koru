@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"docstore/internal/blob"
-	"docstore/internal/document"
+	"koru/internal/blob"
+	"koru/internal/document"
 )
 
 const (

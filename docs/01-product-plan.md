@@ -2,7 +2,7 @@
 
 ## Core Idea
 
-Docstore is a local-first personal document vault for people who want searchable
+Koru is a local-first personal document vault for people who want searchable
 documents without running a heavy self-hosted DMS or sending everything to a
 cloud drive.
 
@@ -30,7 +30,7 @@ storage location, and reliable export.
 
 ## Duplicate Import Behavior
 
-If the same file is imported twice, Docstore should not store the bytes twice.
+If the same file is imported twice, Koru should not store the bytes twice.
 It should create a second document record that points to the existing blob.
 
 Example message:
@@ -48,7 +48,7 @@ documents does not start with opening Chrome.
 
 ## Product Boundaries
 
-Docstore is not trying to replace Dropbox, Google Drive, or Paperless-ngx. It is
+Koru is not trying to replace Dropbox, Google Drive, or Paperless-ngx. It is
 smaller: a local document inbox and archive with strong search, predictable
 storage, and easy recovery.
 

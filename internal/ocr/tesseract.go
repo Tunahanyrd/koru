@@ -82,7 +82,7 @@ func (e *TesseractEngine) Recognize(ctx context.Context, img image.Image, opts O
 }
 
 func (e *TesseractEngine) writePNG(img image.Image) (string, func(), error) {
-	file, err := os.CreateTemp(e.TempDir, "docstore-ocr-*.png")
+	file, err := os.CreateTemp(e.TempDir, "koru-ocr-*.png")
 	if err != nil {
 		return "", func() {}, err
 	}

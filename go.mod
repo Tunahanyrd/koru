@@ -1,4 +1,4 @@
-module docstore
+module koru
 
 go 1.26.2
 

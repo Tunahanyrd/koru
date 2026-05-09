@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 
-	"docstore/internal/ocr"
+	"koru/internal/ocr"
 )
 
 func runOCR(args []string) error {
@@ -25,7 +25,7 @@ func runOCR(args []string) error {
 		return err
 	}
 	if flags.NArg() != 1 {
-		return errors.New("usage: docstore ocr [flags] <pdf>")
+		return errors.New("usage: koru ocr [flags] <pdf>")
 	}
 
 	renderer, err := ocr.NewPDFiumRenderer(ocr.PDFiumConfig{})

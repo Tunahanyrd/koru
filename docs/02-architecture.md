@@ -22,7 +22,7 @@ Go binary
 
 ```text
 data/
-  docstore.db
+  koru.db
   blobs/
     ab/
       cd/

@@ -3,8 +3,8 @@ package document
 import (
 	"time"
 
-	"docstore/internal/blob"
-	"docstore/internal/ocr"
+	"koru/internal/blob"
+	"koru/internal/ocr"
 )
 
 type ImportRequest struct {

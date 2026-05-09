@@ -13,5 +13,5 @@
 .idea/
 .vscode/
 
-.docstore/
-cmd/docstore/docstore
+.koru/
+cmd/koru/koru

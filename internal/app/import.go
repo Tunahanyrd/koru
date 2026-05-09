@@ -6,15 +6,15 @@ import (
 	"flag"
 	"fmt"
 
-	"docstore/internal/blob"
-	"docstore/internal/db"
-	"docstore/internal/document"
-	"docstore/internal/search"
+	"koru/internal/blob"
+	"koru/internal/db"
+	"koru/internal/document"
+	"koru/internal/search"
 )
 
 func runImport(args []string) error {
 	flags := flag.NewFlagSet("import", flag.ContinueOnError)
-	dataDir := flags.String("data-dir", ".docstore", "docstore data directory")
+	dataDir := flags.String("data-dir", ".koru", "koru data directory")
 	compression := flags.String("compression", "zstd", "compression: none or zstd")
 	level := flags.Int("compression-level", 3, "compression level")
 
@@ -22,13 +22,13 @@ func runImport(args []string) error {
 		return err
 	}
 	if flags.NArg() != 1 {
-		return errors.New("usage: docstore import [flags] <path>")
+		return errors.New("usage: koru import [flags] <path>")
 	}
 
 	ctx := context.Background()
 	database, err := db.Open(ctx, db.Config{
 		DataDir: *dataDir,
-		File:    "docstore.db",
+		File:    "koru.db",
 	})
 	if err != nil {
 		return err

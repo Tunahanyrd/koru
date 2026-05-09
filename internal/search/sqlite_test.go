@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"docstore/internal/db"
-	"docstore/internal/search"
+	"koru/internal/db"
+	"koru/internal/search"
 )
 
 func TestNormalizeLimit(t *testing.T) {

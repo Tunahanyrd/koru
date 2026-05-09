@@ -1,6 +1,6 @@
-# Docstore
+# Koru
 
-Docstore is a tiny local-first personal document store.
+Koru is a tiny local-first personal document store.
 
 The goal is deliberately small: one desktop app, one local data directory, one
 embedded metadata database, and a blob store that keeps documents compressed,
@@ -41,16 +41,16 @@ The final product should be a desktop app, but the binary can still expose a few
 maintenance commands:
 
 ```bash
-docstore serve
-docstore import ./folder
-docstore doctor
-docstore backup ./backup.zip
+koru serve
+koru import ./folder
+koru doctor
+koru backup ./backup.zip
 ```
 
 ## Repository Layout
 
 ```text
-cmd/docstore/        binary entrypoint
+cmd/koru/        binary entrypoint
 internal/app/        application wiring
 internal/blob/       content-addressed blob storage
 internal/db/         SQLite connection and schema migrations

@@ -11,7 +11,7 @@ import (
 	"runtime"
 	"strings"
 
-	"docstore/internal/apperrors"
+	"koru/internal/apperrors"
 
 	"github.com/klauspost/compress/zstd"
 )

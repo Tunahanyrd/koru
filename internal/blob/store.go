@@ -3,10 +3,10 @@ package blob
 import (
 	"context"
 	"crypto/sha256"
-	"docstore/internal/apperrors"
 	"encoding/hex"
 	"fmt"
 	"io"
+	"koru/internal/apperrors"
 	"os"
 	"path/filepath"
 	"runtime"

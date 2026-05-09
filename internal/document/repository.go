@@ -3,7 +3,7 @@ package document
 import (
 	"context"
 
-	"docstore/internal/blob"
+	"koru/internal/blob"
 )
 
 type ListFilter struct {

@@ -15,14 +15,14 @@ Health checks should verify:
 
 ## Doctor
 
-`docstore doctor` is a storage health check.
+`koru doctor` is a storage health check.
 
 It should be safe to run at any time and should eventually support repair modes:
 
 ```bash
-docstore doctor
-docstore doctor --repair-derived
-docstore doctor --prune-orphans
+koru doctor
+koru doctor --repair-derived
+koru doctor --prune-orphans
 ```
 
 ## Encryption

@@ -7,20 +7,20 @@ import (
 	"fmt"
 	"strconv"
 
-	"docstore/internal/blob"
-	"docstore/internal/db"
-	"docstore/internal/document"
+	"koru/internal/blob"
+	"koru/internal/db"
+	"koru/internal/document"
 )
 
 func runExport(args []string) error {
 	flags := flag.NewFlagSet("export", flag.ContinueOnError)
-	dataDir := flags.String("data-dir", ".docstore", "docstore data directory")
+	dataDir := flags.String("data-dir", ".koru", "koru data directory")
 
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() < 1 || flags.NArg() > 2 {
-		return errors.New("usage: docstore export [flags] <document-id> [out-dir]")
+		return errors.New("usage: koru export [flags] <document-id> [out-dir]")
 	}
 
 	documentID, err := strconv.ParseInt(flags.Arg(0), 10, 64)
@@ -36,7 +36,7 @@ func runExport(args []string) error {
 	ctx := context.Background()
 	database, err := db.Open(ctx, db.Config{
 		DataDir: *dataDir,
-		File:    "docstore.db",
+		File:    "koru.db",
 	})
 	if err != nil {
 		return err

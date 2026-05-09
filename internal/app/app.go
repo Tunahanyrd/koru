@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-const Name = "docstore"
+const Name = "koru"
 
 var ErrNotImplemented = errors.New("not implemented yet")
 
@@ -35,15 +35,15 @@ func Run(args []string) error {
 }
 
 func printHelp() error {
-	fmt.Println(`docstore
+	fmt.Println(`koru
 
 Usage:
-  docstore serve
-  docstore import <path>
-  docstore export <document-id> [out-dir]
-  docstore doctor
-  docstore backup <path>
-  docstore ocr [flags] <pdf>
+  koru serve
+  koru import <path>
+  koru export <document-id> [out-dir]
+  koru doctor
+  koru backup <path>
+  koru ocr [flags] <pdf>
 
 OCR flags:
   -lang string

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"docstore/internal/blob"
-	"docstore/internal/ocr"
-	"docstore/internal/search"
+	"koru/internal/blob"
+	"koru/internal/ocr"
+	"koru/internal/search"
 
 	"github.com/gabriel-vasile/mimetype"
 )
