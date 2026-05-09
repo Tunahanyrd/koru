@@ -20,7 +20,7 @@ func runList(args []string) error {
 	includeDeleted := flags.Bool("all", false, "include deleted documents")
 	flat := flags.Bool("flat", false, "show documents as a table instead of a folder tree")
 
-	if err := flags.Parse(args); err != nil {
+	if err := flags.Parse(normalizeFlagArgs(flags, args)); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {

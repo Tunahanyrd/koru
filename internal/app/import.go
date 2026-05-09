@@ -18,7 +18,7 @@ func runImport(args []string) error {
 	compression := flags.String("compression", "zstd", "compression: none or zstd")
 	level := flags.Int("compression-level", 3, "compression level")
 
-	if err := flags.Parse(args); err != nil {
+	if err := flags.Parse(normalizeFlagArgs(flags, args)); err != nil {
 		return err
 	}
 	if flags.NArg() != 1 {

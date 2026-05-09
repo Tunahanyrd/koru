@@ -21,7 +21,7 @@ func runOCR(args []string) error {
 	pageSegMode := flags.String("psm", ocr.DefaultPageSegMode, "Tesseract page segmentation mode")
 	noTextLayer := flags.Bool("no-text-layer", false, "always render pages and run OCR")
 
-	if err := flags.Parse(args); err != nil {
+	if err := flags.Parse(normalizeFlagArgs(flags, args)); err != nil {
 		return err
 	}
 	if flags.NArg() != 1 {

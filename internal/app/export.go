@@ -27,7 +27,7 @@ func runExport(args []string) error {
 		"overwrite existing files",
 	)
 
-	if err := flags.Parse(args); err != nil {
+	if err := flags.Parse(normalizeFlagArgs(flags, args)); err != nil {
 		return err
 	}
 	if flags.NArg() < 1 || flags.NArg() > 2 {
