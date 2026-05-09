@@ -5,10 +5,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"koru/internal/apperrors"
 
 	"github.com/klauspost/compress/zstd"
 )
@@ -140,6 +143,30 @@ func TestExtractWithZstdCompression(t *testing.T) {
 	}
 }
 
+func TestExtractVerifiesSourceHash(t *testing.T) {
+	content := []byte(strings.Repeat("compressible document text\n", 100))
+	storage := NewStorage(t.TempDir())
+
+	result, err := storage.Store(context.Background(), StoreRequest{
+		Source:           bytes.NewReader(content),
+		MimeType:         "text/plain",
+		Compression:      CompressionZstd,
+		CompressionLevel: 3,
+	})
+	if err != nil {
+		t.Fatalf("Store returned error: %v", err)
+	}
+
+	obj := storedObjectFromResult(result)
+	obj.SourceSHA256 = sha256Hex([]byte("different original bytes"))
+
+	var extracted bytes.Buffer
+	_, err = storage.Extract(context.Background(), obj, &extracted)
+	if !errors.Is(err, apperrors.ErrSourceHashMismatch) {
+		t.Fatalf("Extract error = %v, want ErrSourceHashMismatch", err)
+	}
+}
+
 func readStoredBlob(t *testing.T, baseDir string, relativePath string) []byte {
 	t.Helper()
 
@@ -159,6 +186,7 @@ func sha256Hex(content []byte) string {
 func storedObjectFromResult(result StoreResult) StoredObject {
 	return StoredObject{
 		RelativePath: result.RelativePath,
+		SourceSHA256: result.SourceSHA256,
 		StoredSHA256: result.StoredSHA256,
 		StoredSize:   result.StoredSize,
 		Compression:  result.Compression,

@@ -11,7 +11,9 @@ var (
 	ErrInvalidStorage       = errors.New("blob storage is not initialized")
 	ErrNilDestination       = errors.New("blob destination is nil")
 	ErrInvalidBlobPath      = errors.New("blob relative path is invalid")
+	ErrEmptySourceSHA256    = errors.New("blob source sha256 is empty")
 	ErrEmptyStoredSHA256    = errors.New("blob stored sha256 is empty")
+	ErrSourceHashMismatch   = errors.New("blob source hash mismatch")
 	ErrStoredHashMismatch   = errors.New("blob stored hash mismatch")
 )
 

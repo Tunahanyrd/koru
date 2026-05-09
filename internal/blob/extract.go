@@ -31,8 +31,8 @@ func (s *Storage) Extract(ctx context.Context, obj StoredObject, dst io.Writer) 
 	}
 	defer file.Close()
 
-	h := sha256.New()
-	teeReader := io.TeeReader(file, h)
+	storedHash := sha256.New()
+	teeReader := io.TeeReader(file, storedHash)
 	var reader io.Reader = teeReader
 
 	switch obj.Compression {
@@ -50,14 +50,20 @@ func (s *Storage) Extract(ctx context.Context, obj StoredObject, dst io.Writer) 
 		return 0, apperrors.ErrInvalidCompression
 	}
 
-	written, err := copyWithContext(ctx, dst, reader)
+	sourceHash := sha256.New()
+	written, err := copyWithContext(ctx, io.MultiWriter(dst, sourceHash), reader)
 	if err != nil {
 		return written, fmt.Errorf("extract blob bytes: %w", err)
 	}
 
-	got := hex.EncodeToString(h.Sum(nil))
-	if got != obj.StoredSHA256 {
-		return written, fmt.Errorf("%w: got %s want %s", apperrors.ErrStoredHashMismatch, got, obj.StoredSHA256)
+	gotStored := hex.EncodeToString(storedHash.Sum(nil))
+	if gotStored != obj.StoredSHA256 {
+		return written, fmt.Errorf("%w: got %s want %s", apperrors.ErrStoredHashMismatch, gotStored, obj.StoredSHA256)
+	}
+
+	gotSource := hex.EncodeToString(sourceHash.Sum(nil))
+	if gotSource != obj.SourceSHA256 {
+		return written, fmt.Errorf("%w: got %s want %s", apperrors.ErrSourceHashMismatch, gotSource, obj.SourceSHA256)
 	}
 
 	return written, nil
@@ -69,6 +75,9 @@ func validateExtractReq(obj StoredObject, dst io.Writer) error {
 	}
 	if strings.TrimSpace(obj.StoredSHA256) == "" {
 		return apperrors.ErrEmptyStoredSHA256
+	}
+	if strings.TrimSpace(obj.SourceSHA256) == "" {
+		return apperrors.ErrEmptySourceSHA256
 	}
 	if obj.Encryption != "" && obj.Encryption != EncryptionNone {
 		return apperrors.ErrInvalidEncryption

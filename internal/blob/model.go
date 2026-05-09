@@ -37,6 +37,7 @@ type Blob struct {
 
 type StoredObject struct {
 	RelativePath string
+	SourceSHA256 string
 	StoredSHA256 string
 	StoredSize   int64
 	Compression  Compression
