@@ -17,11 +17,11 @@
 - PDF/Tesseract OCR package
 - Avoid overwriting existing files on export
 - Add a `list` command for quick inspection with tree view
+- Verify `source_sha256` during export
 
 ## Next: Polish The Core
 
 - Add a `search` command over `document_fts`
-- Verify `source_sha256` during export
 - Add focused repository tests for duplicate names and export metadata
 - Make compression mime-aware
 - Keep uncompressed bytes when zstd makes output larger
