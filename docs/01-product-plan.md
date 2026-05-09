@@ -7,48 +7,76 @@ documents without running a heavy self-hosted DMS or sending everything to a
 cloud drive.
 
 The app should feel boring in the best way: fast startup, simple import, obvious
-storage location, and reliable export.
+storage location, reliable export, and understandable failure modes.
 
 ## Target User
 
-- Keeps invoices, contracts, certificates, scans, and personal records
+- Keeps invoices, contracts, certificates, scans, notes, and personal records
 - Wants OCR/search without a cloud dependency
 - Is comfortable installing a desktop app
 - Cares about recoverability more than collaboration features
 
-## First Useful Version
+## Product Boundary
 
-- Import PDF, images, and text-like files
-- Preserve the original file bytes
-- Store blobs outside SQLite in a content-addressed filesystem layout
-- Compress where it actually helps
-- Organize by folders and tags
-- Search by filename, metadata, and extracted/OCR text
-- Show document preview and thumbnail
-- Detect duplicate imports and show a small undoable info message
-- Provide a health check that verifies stored data
+Koru is not trying to replace Dropbox, Google Drive, or Paperless-ngx. It is a
+smaller local document inbox and archive with strong search, predictable
+storage, and easy recovery.
+
+## Current Useful Core
+
+The current implementation proves the storage loop:
+
+1. Import a local file.
+2. Hash the original bytes.
+3. Compress and store the blob in a content-addressed path.
+4. Insert or reuse the blob row.
+5. Insert a document row.
+6. Resolve duplicate display names.
+7. Export the document back through the stored blob.
+8. Verify the stored blob hash during extraction.
 
 ## Duplicate Import Behavior
 
-If the same file is imported twice, Koru should not store the bytes twice.
-It should create a second document record that points to the existing blob.
+If the same file is imported twice, Koru stores the bytes once and creates a new
+document record.
 
-Example message:
+Example:
 
 ```text
-This file already exists. Saved a new document as "contract(1).pdf".
-Undo
+documents:
+  README copy.md      -> blob_id 1
+  README copy (1).md  -> blob_id 1
+  README copy (2).md  -> blob_id 1
+
+blobs:
+  id 1 -> compressed content-addressed bytes
 ```
 
-## Desktop Direction
+This keeps user-visible behavior familiar while keeping storage deduplicated.
 
-The app should not feel like a web service that happens to run locally. The
-initial UI can be React, but it should be packaged as a desktop app so opening
-documents does not start with opening Chrome.
+## First Desktop Version
 
-## Product Boundaries
+The first desktop build should expose:
 
-Koru is not trying to replace Dropbox, Google Drive, or Paperless-ngx. It is
-smaller: a local document inbox and archive with strong search, predictable
-storage, and easy recovery.
+- drag-and-drop import
+- document list
+- folder tree
+- tags
+- search box
+- preview/OCR status
+- export/open-in-folder action
+- health check status
 
+It should not feel like a cloud app running locally. The user should be able to
+see and backup the data directory directly.
+
+## Non-Goals For The First Version
+
+- Cloud sync
+- Multi-device conflict resolution
+- Multi-user permissions
+- LDAP/OIDC
+- Workflow automation
+- Public sharing links
+- Mobile apps
+- Fully encrypted searchable index

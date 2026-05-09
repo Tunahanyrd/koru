@@ -1,43 +1,62 @@
 # Roadmap
 
-## v0.1: Local Document Core
+## Done: Local Storage Core
 
-- Go binary starts cleanly
-- SQLite schema and migrations
-- Filesystem blob store
-- SHA-256 deduplication
-- Mime-aware zstd compression
-- Document import
-- Folder and tag metadata
-- Basic search by filename and metadata
-- Duplicate import message
+- Go module and `koru` CLI entrypoint
+- SQLite schema initialization
+- Filesystem-backed blob storage
+- SHA-256 original byte hashing
+- SHA-256 stored byte hashing
+- Zstd compression
+- Content-addressed blob layout
+- Blob extraction with stored hash verification
+- Document import service
+- Document export service
+- Duplicate display-name resolution
+- SQLite FTS5 index package
+- PDF/Tesseract OCR package
 
-## v0.2: Searchable Documents
+## Next: Polish The Core
 
-- Text extraction
-- Tesseract OCR job
-- OCR text stored as compressed derived blob
-- SQLite FTS5 indexing
-- Search highlighting
-- Rebuild search index
+- Avoid overwriting existing files on export
+- Add a `list` command for quick inspection
+- Add a `search` command over `document_fts`
+- Verify `source_sha256` during export
+- Add focused repository tests for duplicate names and export metadata
+- Make compression mime-aware
+- Keep uncompressed bytes when zstd makes output larger
 
-## v0.3: Desktop Experience
+## v0.2: Derived Data And Jobs
 
-- React UI packaged as desktop app
+- Create OCR jobs during import
+- Add a simple worker loop
+- Store OCR text as a compressed derived blob
+- Index OCR text after extraction
+- Track job attempts and failures
+- Rebuild the FTS index
+
+## v0.3: Reliability Tools
+
+- Implement `koru doctor`
+- Verify DB rows against blob files
+- Detect missing blobs
+- Detect orphan blob files
+- Rebuild derived data
+- Prune safe orphans
+- Add backup archive command
+- Add restore command
+
+## v0.4: Desktop Experience
+
+- Package a desktop shell
 - Drag-and-drop import
+- Document list
 - Folder tree
 - Tag editor
-- Document preview
-- Thumbnail generation
-- Import progress
-
-## v0.4: Reliability Tools
-
-- `doctor` health check
-- Backup archive
-- Restore command
-- Orphan cleanup
-- Derived data repair
+- Search UI
+- Export/open-in-folder action
+- OCR status and retry action
+- Preview/thumbnail surface
 
 ## Later
 
@@ -47,4 +66,3 @@
 - Smart metadata extraction
 - External storage adapters
 - Multi-profile support
-

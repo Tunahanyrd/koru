@@ -2,24 +2,25 @@
 
 ## Decision
 
-Store large document bytes in the filesystem, not in SQLite BLOB columns.
-SQLite stores metadata, hashes, paths, job state, and search indexes.
+Store original document bytes outside SQLite in a content-addressed filesystem
+layout. SQLite stores metadata, hashes, paths, job state, and search indexes.
 
 This keeps the system easy to inspect, backup, and recover.
 
-## Blob Identity
+## Identity And Hashes
 
-Blob identity is based on SHA-256 of the original bytes.
+Koru stores two hashes:
 
 ```text
 source_sha256 = sha256(original bytes)
-stored_sha256 = sha256(compressed/encrypted stored bytes)
+stored_sha256 = sha256(stored blob bytes)
 ```
 
-Both are useful:
+`source_sha256` is the logical identity of a blob. It deduplicates repeated
+imports.
 
-- `source_sha256` deduplicates imports and verifies exported bytes.
-- `stored_sha256` detects corruption in the actual stored blob.
+`stored_sha256` verifies the actual file under `blobs/`. For compressed blobs,
+this is the hash of compressed bytes.
 
 ## Layout
 
@@ -27,50 +28,87 @@ Both are useful:
 blobs/ab/cd/abcdef...blob
 ```
 
-The first two bytes and next two bytes of the hash create directory fanout.
+The first two and next two hex characters of `source_sha256` create directory
+fanout.
 
-## Compression
+## Store Pipeline
 
-Use zstd where it helps.
+Current implemented pipeline:
 
-Compress by default:
+```text
+source reader
+-> tee source_sha256
+-> optional zstd encoder
+-> temp file + tee stored_sha256
+-> fsync + close
+-> atomic rename
+```
 
-- text/plain
-- text/markdown
-- text/csv
-- application/json
-- application/xml
-- text/html
-- logs
+Supported storage compression modes:
+
+- `none`
+- `zstd`
+
+Encryption is represented in metadata but unsupported in the storage pipeline.
+
+## Extract Pipeline
+
+Current implemented pipeline:
+
+```text
+stored file
+-> tee stored_sha256
+-> optional zstd decoder
+-> destination writer
+-> stored hash check
+```
+
+This verifies that the stored blob file has not changed unexpectedly.
+
+Current gap: export does not yet recompute `source_sha256` over the restored
+original bytes. It can be added with another hash writer during extraction.
+
+## Compression Policy
+
+The app currently compresses when the caller asks for `zstd`; CLI import defaults
+to `zstd`.
+
+Planned policy:
+
+- compress text-like files by default
+- skip already-compressed formats by default
+- if compression grows the data, store the original bytes as `none`
+
+Likely compressible:
+
+- `text/plain`
+- `text/markdown`
+- `text/csv`
+- `application/json`
+- `application/xml`
 - OCR text
 - extracted plain text
 
-Skip by default:
+Likely skip:
 
 - PDF
-- JPEG
-- PNG
-- WebP
+- JPEG/PNG/WebP
 - MP4/MOV
 - ZIP/7z/gzip
 - DOCX/XLSX/PPTX
-
-If compression makes a blob larger, store the original bytes instead and mark
-compression as `none`.
 
 ## Chunking
 
 Do not chunk blobs in the first version.
 
-Whole-file blobs are simpler and enough for a local personal DMS. Chunking can
-come later if resumable import, block-level deduplication, or very large files
-become real needs.
+Whole-file blobs are simpler and enough for a local personal document store.
+Chunking can come later if resumable import, block-level deduplication, or very
+large files become real needs.
 
 ## Deletes
 
-Delete document records first. Delete the underlying blob only when no document
-references it.
+Document deletion should first soft-delete the document row.
 
-If physical deletion fails, leave a cleanup job. The health check can detect and
-repair orphaned files later.
-
+Physical blob deletion should happen only when no active document references the
+blob. This is best handled through a later cleanup or doctor workflow so failed
+filesystem deletes do not corrupt metadata.

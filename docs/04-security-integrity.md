@@ -2,32 +2,51 @@
 
 ## Integrity First
 
-The first version should guarantee that stored bytes can be checked.
+Koru is currently focused on integrity, not secrecy.
 
-Health checks should verify:
+Implemented:
+
+- hash original bytes on import
+- hash stored bytes on import
+- deduplicate by `source_sha256`
+- verify `stored_sha256` while extracting
+- store blob and document metadata in SQLite
+- use temp files and atomic rename for blob writes
+
+Not implemented yet:
+
+- `koru doctor`
+- source hash verification during export
+- automatic orphan blob cleanup
+- derived blob repair
+- encryption
+
+## Doctor
+
+`koru doctor` should become the storage health check.
+
+It should be safe to run at any time and should eventually verify:
 
 - every database blob row has a file
 - every blob file hash matches `stored_sha256`
 - every document references an existing blob
-- every derived OCR/thumbnail record is either present or can be regenerated
+- every active display name is unique in its folder
+- every derived OCR/thumbnail/preview row is present or rebuildable
 - orphan files are reported
 - stuck jobs are reported
 
-## Doctor
-
-`koru doctor` is a storage health check.
-
-It should be safe to run at any time and should eventually support repair modes:
+Possible repair modes:
 
 ```bash
 koru doctor
 koru doctor --repair-derived
 koru doctor --prune-orphans
+koru doctor --rebuild-search
 ```
 
 ## Encryption
 
-Encryption is not required for the first version.
+Encryption is not implemented in the first version.
 
 When added, the storage pipeline should be:
 
@@ -41,15 +60,29 @@ original bytes
 Compression must happen before encryption because encrypted data is not
 compressible in practice.
 
-## Future Vault Mode
-
 Potential choices:
 
 - Argon2id for key derivation
 - XChaCha20-Poly1305 or AES-256-GCM for authenticated encryption
 - one nonce per blob
-- encrypted original blobs
-- explicit warning if metadata and search index remain plaintext
+- authenticated metadata for blob identity and compression mode
 
-Fully encrypted search is out of scope until the core product is reliable.
+## Plaintext Metadata Warning
 
+Even with encrypted blobs, SQLite metadata and FTS search rows may reveal file
+names, tags, folder paths, timestamps, OCR text, and other sensitive data.
+
+Fully encrypted search is out of scope until the local storage core is reliable.
+
+## Time Encoding
+
+SQLite stores timestamps as `TEXT`.
+
+Koru writes new timestamps as:
+
+```go
+time.RFC3339Nano
+```
+
+The repository still parses older Go time strings so local smoke-test databases
+created before the format change can be exported.

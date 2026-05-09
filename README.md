@@ -1,66 +1,113 @@
 # Koru
 
-Koru is a tiny local-first personal document store.
+Koru is a small local-first personal document store.
 
-The goal is deliberately small: one desktop app, one local data directory, one
-embedded metadata database, and a blob store that keeps documents compressed,
-verifiable, and easy to recover.
+It keeps original document bytes in a filesystem-backed blob store and keeps
+metadata in SQLite. The first goal is reliability: import a file, store it once,
+verify the stored bytes, and export it back without depending on a cloud
+service.
 
-This is not meant to be a cloud drive, team workspace, or enterprise DMS. It is
-closer to a lightweight local Dropbox for documents: import files, organize them,
-search them, and trust that the bytes are still there.
+## Current Status
 
-## Product Shape
+The core loop works:
 
-- Desktop app, not a browser-first service
-- Single local data directory
-- SQLite metadata database
-- Filesystem-backed blob storage
-- SHA-256 content hashes
-- Mime-aware zstd compression
-- Folders and tags
-- OCR pipeline with Tesseract
-- SQLite FTS search over filename, metadata, and OCR text
-- Generated thumbnails and previews
-- Storage health checks
+- `koru import <path>` stores a document.
+- `koru export <document-id> [out-dir]` restores a document.
+- Blobs are content-addressed by SHA-256 of the original bytes.
+- Stored blob bytes are hashed separately.
+- Zstd compression is supported.
+- Duplicate imports share one blob but create separate document records.
+- Duplicate display names become `name.ext`, `name (1).ext`, `name (2).ext`.
+- SQLite FTS indexing exists for document search data.
+- PDF/text/image OCR extraction code exists, with PDFium and Tesseract support.
 
-## Non-Goals For The First Version
+Some pieces are intentionally still early:
 
-- Cloud sync
-- Multi-device conflict resolution
-- Multi-user permissions
-- LDAP/OIDC
-- Workflow automation
-- Public sharing links
-- Mobile apps
-- Fully encrypted searchable index
+- `doctor`, `backup`, `serve`, job processing, tags/folders UI, thumbnails, and
+  desktop UI are not wired yet.
+- Encryption is modeled in metadata but not implemented.
+- Compression is currently chosen by the caller; mime-aware compression policy
+  is still planned.
 
-## Planned Commands
-
-The final product should be a desktop app, but the binary can still expose a few
-maintenance commands:
+## Quick Start
 
 ```bash
-koru serve
-koru import ./folder
-koru doctor
-koru backup ./backup.zip
+go build -o ./bin/koru ./cmd/koru
+
+./bin/koru import ./README.md
+./bin/koru export 1 ./out
+./bin/koru ocr -lang tur+eng -max-pages 1 ./scan.pdf
 ```
+
+By default Koru writes local data under:
+
+```text
+.koru/
+  koru.db
+  blobs/
+  tmp/
+```
+
+You can use another data directory:
+
+```bash
+koru import -data-dir ~/.local/share/koru ./contract.pdf
+koru export -data-dir ~/.local/share/koru 1 ./out
+```
+
+## Commands
+
+```text
+koru import [flags] <path>
+koru export [flags] <document-id> [out-dir]
+koru ocr [flags] <pdf>
+koru doctor
+koru backup <path>
+koru serve
+```
+
+Only `import`, `export`, and `ocr` are currently implemented.
+
+## Design Shape
+
+Koru separates physical bytes from user-facing documents:
+
+```text
+blobs
+  one row per unique original byte stream
+
+documents
+  one row per imported user-visible document
+```
+
+Importing the same file twice creates two document rows that point at the same
+blob. If one document is edited later, it should point at a new blob instead of
+mutating the old one.
 
 ## Repository Layout
 
 ```text
-cmd/koru/        binary entrypoint
-internal/app/        application wiring
-internal/blob/       content-addressed blob storage
-internal/db/         SQLite connection and schema migrations
-internal/document/   document domain model and operations
-internal/job/        background job queue
-internal/search/     FTS indexing/search boundary
-internal/ocr/        Tesseract/OCR adapter
-internal/thumbnail/  thumbnail/preview generation boundary
-internal/security/   hashing and future encryption helpers
-web/                 future React desktop UI bundle
-docs/                product and technical design notes
+cmd/koru/           binary entrypoint
+internal/app/       CLI command wiring
+internal/blob/      content-addressed blob storage and extraction
+internal/db/        SQLite connection, schema, and repositories
+internal/document/  document domain model and import/export service
+internal/job/       background job model
+internal/search/    SQLite FTS index
+internal/ocr/       PDFium/Tesseract OCR pipeline
+docs/               product and technical design notes
+web/                future desktop UI bundle
 ```
 
+## Development
+
+```bash
+go test ./...
+go build -o ./bin/koru ./cmd/koru
+```
+
+If the shell cannot write to the default Go build cache, use:
+
+```bash
+GOCACHE=/tmp/koru-go-cache go test ./...
+```
