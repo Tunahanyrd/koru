@@ -1,0 +1,189 @@
+package document
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"docstore/internal/blob"
+	"docstore/internal/ocr"
+	"docstore/internal/search"
+
+	"github.com/gabriel-vasile/mimetype"
+)
+
+var (
+	ErrMissingBlobStorage = errors.New("document blob storage is nil")
+	ErrMissingRepository  = errors.New("document repository is nil")
+	ErrMissingPath        = errors.New("document path is empty")
+)
+
+type Service struct {
+	storage     *blob.Storage
+	repository  Repository
+	ocr         ocr.Extractor
+	searchIndex search.Index
+}
+
+func NewService(storage *blob.Storage, repository Repository, extractor ocr.Extractor, searchIndex search.Index) *Service {
+	return &Service{
+		storage:     storage,
+		repository:  repository,
+		ocr:         extractor,
+		searchIndex: searchIndex,
+	}
+}
+
+func (s *Service) Import(ctx context.Context, req ImportRequest) (ImportResult, error) {
+	if err := s.validate(); err != nil {
+		return ImportResult{}, err
+	}
+	if strings.TrimSpace(req.Path) == "" {
+		return ImportResult{}, ErrMissingPath
+	}
+
+	file, err := os.Open(req.Path)
+	if err != nil {
+		return ImportResult{}, fmt.Errorf("open document: %w", err)
+	}
+	defer file.Close()
+
+	mimeType, err := mimetype.DetectFile(req.Path)
+	if err != nil {
+		return ImportResult{}, fmt.Errorf("detect document mime type: %w", err)
+	}
+
+	storedBlob, err := s.storage.Store(ctx, blob.StoreRequest{
+		Source:           file,
+		MimeType:         mimeType.String(),
+		Compression:      req.Compression,
+		CompressionLevel: req.CompressionLevel,
+		Encryption:       req.Encryption,
+	})
+	if err != nil {
+		return ImportResult{}, err
+	}
+
+	now := time.Now().UTC()
+	doc := Document{
+		FolderID:         req.FolderID,
+		Title:            titleForImport(req, req.Path),
+		OriginalFilename: filepath.Base(req.Path),
+		DisplayName:      displayNameForImport(req, req.Path),
+		Extension:        strings.ToLower(filepath.Ext(req.Path)),
+		MimeType:         mimeType.String(),
+		Status:           StatusImported,
+		CreatedAt:        now,
+		UpdatedAt:        now,
+		ImportedAt:       now,
+	}
+
+	doc, err = s.repository.SaveImport(ctx, doc, storedBlob)
+	if err != nil {
+		return ImportResult{}, err
+	}
+
+	var ocrResult *ocr.ExtractResult
+	if s.ocr != nil {
+		extractReq := req.OCR
+		extractReq.Path = req.Path
+		extractReq.MimeType = mimeType.String()
+		extracted, err := s.ocr.Extract(ctx, extractReq)
+		if err != nil {
+			return ImportResult{}, err
+		}
+		ocrResult = &extracted
+	}
+
+	if s.searchIndex != nil {
+		if err := s.searchIndex.Index(ctx, search.IndexedDocument{
+			DocumentID:       doc.ID,
+			Title:            doc.Title,
+			OriginalFilename: doc.OriginalFilename,
+			DisplayName:      doc.DisplayName,
+			TextContent:      textContent(ocrResult),
+		}); err != nil {
+			return ImportResult{}, err
+		}
+	}
+
+	return ImportResult{
+		Document: doc,
+		Blob:     storedBlob,
+		OCR:      ocrResult,
+		Imported: now,
+	}, nil
+}
+
+func (s *Service) validate() error {
+	if s == nil || s.storage == nil {
+		return ErrMissingBlobStorage
+	}
+	if s.repository == nil {
+		return ErrMissingRepository
+	}
+	return nil
+}
+
+func titleForImport(req ImportRequest, path string) string {
+	if strings.TrimSpace(req.Title) != "" {
+		return strings.TrimSpace(req.Title)
+	}
+	name := filepath.Base(path)
+	ext := filepath.Ext(name)
+	return strings.TrimSuffix(name, ext)
+}
+
+func displayNameForImport(req ImportRequest, path string) string {
+	if strings.TrimSpace(req.DisplayName) != "" {
+		return strings.TrimSpace(req.DisplayName)
+	}
+	return filepath.Base(path)
+}
+
+func textContent(result *ocr.ExtractResult) string {
+	if result == nil {
+		return ""
+	}
+	return result.Text
+}
+
+func (s *Service) Export(ctx context.Context, documentID int64, outDir string) error {
+	if err := s.validate(); err != nil {
+		return err
+	}
+
+	doc, obj, err := s.repository.GetWithStoredObject(ctx, documentID)
+	if err != nil {
+		return err
+	}
+
+	if strings.TrimSpace(outDir) == "" {
+		outDir = "."
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return fmt.Errorf("create export dir: %w", err)
+	}
+
+	outPath := filepath.Join(outDir, doc.DisplayName)
+
+	file, err := os.Create(outPath)
+	if err != nil {
+		return err
+	}
+
+	_, err = s.storage.Extract(ctx, obj, file)
+	if err != nil {
+		_ = file.Close()
+		_ = os.Remove(outPath)
+		return err
+	}
+	if err := file.Close(); err != nil {
+		return fmt.Errorf("close exported document: %w", err)
+	}
+	return nil
+}
