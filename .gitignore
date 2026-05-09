@@ -1,0 +1,17 @@
+# Build output
+/bin/
+/dist/
+
+# Local data
+/data/
+/*.db
+/*.db-shm
+/*.db-wal
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
+
+.docstore/
+cmd/docstore/docstore
