@@ -15,11 +15,11 @@
 - Duplicate display-name resolution
 - SQLite FTS5 index package
 - PDF/Tesseract OCR package
+- Avoid overwriting existing files on export
+- Add a `list` command for quick inspection with tree view
 
 ## Next: Polish The Core
 
-- Avoid overwriting existing files on export
-- Add a `list` command for quick inspection
 - Add a `search` command over `document_fts`
 - Verify `source_sha256` during export
 - Add focused repository tests for duplicate names and export metadata
