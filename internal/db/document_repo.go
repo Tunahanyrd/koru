@@ -20,6 +20,11 @@ type DocumentRepository struct {
 	db *sql.DB
 }
 
+type DocumentListEntry struct {
+	Document   document.Document
+	FolderPath string
+}
+
 var _ document.Repository = (*DocumentRepository)(nil)
 
 var ErrMissingDocumentDB = errors.New("document repository db is nil")
@@ -236,6 +241,46 @@ func (r *DocumentRepository) List(ctx context.Context, filter document.ListFilte
 	return docs, nil
 }
 
+func (r *DocumentRepository) ListWithFolderPaths(ctx context.Context, filter document.ListFilter) ([]DocumentListEntry, error) {
+	if err := r.validate(); err != nil {
+		return nil, err
+	}
+
+	limit := normalizeDocumentListLimit(filter.Limit)
+	offset := filter.Offset
+	if offset < 0 {
+		offset = 0
+	}
+
+	rows, err := r.db.QueryContext(ctx, listDocumentsWithFolderPathsSQL, filter.IncludeDeleted, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var entries []DocumentListEntry
+	for rows.Next() {
+		var (
+			doc        document.Document
+			folderPath sql.NullString
+		)
+		if err := scanDocumentWithExtra(rows, &doc, &folderPath); err != nil {
+			return nil, err
+		}
+
+		entry := DocumentListEntry{Document: doc}
+		if folderPath.Valid {
+			entry.FolderPath = folderPath.String
+		}
+		entries = append(entries, entry)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return entries, nil
+}
+
 func (r *DocumentRepository) SoftDelete(ctx context.Context, id int64) error {
 	if err := r.validate(); err != nil {
 		return err
@@ -384,6 +429,22 @@ imported_at,
 deleted_at
 `
 
+const selectDocumentQualifiedColumnsSQL = `
+documents.id,
+documents.blob_id,
+documents.folder_id,
+documents.title,
+documents.original_filename,
+documents.display_name,
+documents.extension,
+documents.mime_type,
+documents.status,
+documents.created_at,
+documents.updated_at,
+documents.imported_at,
+documents.deleted_at
+`
+
 const selectDocumentByIDSQL = `
 SELECT ` + selectDocumentColumnsSQL + `
 FROM documents
@@ -429,6 +490,28 @@ FROM documents
 WHERE folder_id = ?
 	AND (? OR deleted_at IS NULL)
 ORDER BY imported_at DESC, id DESC
+LIMIT ? OFFSET ?;
+`
+
+const listDocumentsWithFolderPathsSQL = `
+WITH RECURSIVE folder_tree(id, parent_id, path) AS (
+	SELECT id, parent_id, name
+	FROM folders
+	WHERE parent_id IS NULL
+
+	UNION ALL
+
+	SELECT f.id, f.parent_id, folder_tree.path || '/' || f.name
+	FROM folders f
+	JOIN folder_tree ON f.parent_id = folder_tree.id
+)
+SELECT
+` + selectDocumentQualifiedColumnsSQL + `,
+folder_tree.path
+FROM documents
+LEFT JOIN folder_tree ON folder_tree.id = documents.folder_id
+WHERE (? OR deleted_at IS NULL)
+ORDER BY COALESCE(folder_tree.path, ''), documents.display_name, documents.id
 LIMIT ? OFFSET ?;
 `
 

@@ -19,6 +19,8 @@ func Run(args []string) error {
 		return commandNotImplemented("serve")
 	case "import":
 		return runImport(args[1:])
+	case "list":
+		return runList(args[1:])
 	case "export":
 		return runExport(args[1:])
 	case "doctor":
@@ -40,6 +42,7 @@ func printHelp() error {
 Usage:
   koru serve
   koru import <path>
+  koru list
   koru export <document-id> [out-dir]
   koru doctor
   koru backup <path>
