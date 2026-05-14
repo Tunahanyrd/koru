@@ -4,29 +4,35 @@ Koru is a small local-first personal document store.
 
 It keeps original document bytes in a filesystem-backed blob store and keeps
 metadata in SQLite. The first goal is reliability: import a file, store it once,
-verify the stored bytes, and export it back without depending on a cloud
-service.
+find it again, and export it back without depending on a cloud service.
 
 ## Current Status
 
-The core loop works:
+Koru is currently at `v0.1`: the local storage core works.
+
+The core loop is implemented:
 
 - `koru import <path>` stores a document.
-- `koru export <document-id> [out-dir]` restores a document.
 - `koru list` shows imported documents.
+- `koru search <query>` searches indexed document metadata and text-like file
+  contents.
+- `koru export <document-id> [out-dir]` restores a document.
 - Blobs are content-addressed by SHA-256 of the original bytes.
 - Stored blob bytes are hashed separately.
 - Export verifies both stored bytes and restored original bytes.
+- Export refuses to overwrite existing files unless `--overwrite` is passed.
 - Zstd compression is supported.
-- Duplicate imports share one blob but create separate document records.
+- Duplicate imports share one physical blob but create separate document records.
 - Duplicate display names become `name.ext`, `name (1).ext`, `name (2).ext`.
-- SQLite FTS indexing exists for document search data.
+- Plain text-like files are indexed during import.
+- SQLite FTS5 backs document search.
 - PDF/text/image OCR extraction code exists, with PDFium and Tesseract support.
 
 Some pieces are intentionally still early:
 
 - `doctor`, `backup`, `serve`, job processing, tags/folders UI, thumbnails, and
   desktop UI are not wired yet.
+- OCR code exists, but OCR jobs are not wired into the default import flow yet.
 - Encryption is modeled in metadata but not implemented.
 - Compression is currently chosen by the caller; mime-aware compression policy
   is still planned.
@@ -38,10 +44,12 @@ go build -o ./bin/koru ./cmd/koru
 
 ./bin/koru import ./README.md
 ./bin/koru list
+./bin/koru search README
+./bin/koru search -limit 10 reliability
 ./bin/koru export 1 ./out
 ./bin/koru export 1 ./out --overwrite
 ./bin/koru ocr -lang tur+eng -max-pages 1 ./scan.pdf
-```
+````
 
 By default Koru writes local data under:
 
@@ -57,6 +65,7 @@ You can use another data directory:
 ```bash
 koru import -data-dir ~/.local/share/koru ./contract.pdf
 koru list -data-dir ~/.local/share/koru
+koru search -data-dir ~/.local/share/koru contract
 koru export -data-dir ~/.local/share/koru 1 ./out
 ```
 
@@ -65,6 +74,7 @@ koru export -data-dir ~/.local/share/koru 1 ./out
 ```text
 koru import [flags] <path>
 koru list [flags]
+koru search [flags] <query>
 koru export [flags] <document-id> [out-dir]
 koru ocr [flags] <pdf>
 koru doctor
@@ -72,14 +82,52 @@ koru backup <path>
 koru serve
 ```
 
-Only `import`, `list`, `export`, and `ocr` are currently implemented.
+Currently implemented:
+
+```text
+koru import
+koru list
+koru search
+koru export
+koru ocr
+```
+
+Not wired yet:
+
+```text
+koru doctor
+koru backup
+koru serve
+```
 
 Useful flags:
 
 ```text
 koru list -flat
+koru search -limit 20 <query>
 koru export <document-id> [out-dir] --overwrite
 ```
+
+## Search
+
+Search uses SQLite FTS5.
+
+The first version indexes document metadata and plain text-like file contents
+during import. This means files such as Markdown, plain text, JSON, XML, YAML,
+and TOML can be searched by their contents immediately after import.
+
+PDF and image OCR search will come later through derived data and background job
+processing.
+
+Examples:
+
+```bash
+koru search invoice
+koru search -limit 5 contract
+koru search "README (1)"
+```
+
+Empty searches and no-result searches exit successfully.
 
 ## Design Shape
 
@@ -94,8 +142,45 @@ documents
 ```
 
 Importing the same file twice creates two document rows that point at the same
-blob. If one document is edited later, it should point at a new blob instead of
-mutating the old one.
+blob:
+
+```text
+documents:
+  README.md      -> blob_id 1
+  README (1).md  -> blob_id 1
+
+blobs:
+  id 1 -> compressed content-addressed bytes
+```
+
+The original document bytes are the source of truth. SQLite stores metadata,
+paths, hashes, and indexes. OCR text, thumbnails, previews, search rows, and job
+state are derived or operational data.
+
+If a document is edited later, it should point at a new blob instead of mutating
+the old one.
+
+## Integrity Model
+
+Koru stores two hashes for each blob:
+
+```text
+source_sha256 = sha256(original bytes)
+stored_sha256 = sha256(stored blob bytes)
+```
+
+`source_sha256` identifies the original byte stream and is used for
+deduplication.
+
+`stored_sha256` verifies the stored blob file under `.koru/blobs`.
+
+On export, Koru verifies both:
+
+* the stored blob bytes still match `stored_sha256`
+* the restored original bytes still match `source_sha256`
+
+If verification fails, export removes the partial output file and returns an
+error.
 
 ## Repository Layout
 
@@ -106,7 +191,7 @@ internal/blob/      content-addressed blob storage and extraction
 internal/db/        SQLite connection, schema, and repositories
 internal/document/  document domain model and import/export service
 internal/job/       background job model
-internal/search/    SQLite FTS index
+internal/search/    SQLite FTS5 index
 internal/ocr/       PDFium/Tesseract OCR pipeline
 docs/               product and technical design notes
 web/                future desktop UI bundle
