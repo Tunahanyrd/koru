@@ -30,9 +30,9 @@ Done:
 - Focused export tests for overwrite and source-hash behavior
 - Clearer user-facing export errors
 - README command list and examples for `list` and `--overwrite`
-- `koru search` added with `-limit`
-- Search results print in the same style as `koru list -flat`
-
+- `koru search` added with `--limit`
+- Search results print in the same style as `koru list --flat`
+- Plain text-like file contents are indexed during import
 Later search polish:
 
 - Include folder path in search output

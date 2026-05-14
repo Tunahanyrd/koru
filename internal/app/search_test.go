@@ -12,8 +12,7 @@ import (
 func TestRunSearchReturnsNoErrorForEmptyQuery(t *testing.T) {
 	dataDir := t.TempDir()
 
-	err := Run([]string{"search", "-data-dir", dataDir, ""})
-	if err != nil {
+	if err := Run([]string{"search", "-data-dir", dataDir, ""}); err != nil {
 		t.Fatalf("Run(search empty query) returned error: %v", err)
 	}
 }
@@ -21,38 +20,90 @@ func TestRunSearchReturnsNoErrorForEmptyQuery(t *testing.T) {
 func TestRunSearchReturnsNoErrorForNoResults(t *testing.T) {
 	dataDir := t.TempDir()
 
-	err := Run([]string{"search", "-data-dir", dataDir, "nothing-will-match-this"})
-	if err != nil {
+	if err := Run([]string{"search", "-data-dir", dataDir, "nothing-will-match-this"}); err != nil {
 		t.Fatalf("Run(search no results) returned error: %v", err)
 	}
 }
 
 func TestRunSearchPrintsFlatDocumentTable(t *testing.T) {
 	dataDir := t.TempDir()
-	inputPath := filepath.Join(t.TempDir(), "invoice.txt")
+	inputPath := filepath.Join(t.TempDir(), "receipt.txt")
 
 	if err := os.WriteFile(inputPath, []byte("invoice total paid"), 0o644); err != nil {
 		t.Fatalf("write input file: %v", err)
 	}
 
-	if err := Run([]string{"import", "-data-dir", dataDir, inputPath}); err != nil {
-		t.Fatalf("import document: %v", err)
-	}
+	captureStdout(t, func() {
+		if err := Run([]string{"import", "-data-dir", dataDir, inputPath}); err != nil {
+			t.Fatalf("import document: %v", err)
+		}
+	})
 
 	output := captureStdout(t, func() {
-		err := Run([]string{"search", "-data-dir", dataDir, "-limit", "10", "invoice"})
-		if err != nil {
+		if err := Run([]string{"search", "-data-dir", dataDir, "-limit", "10", "invoice"}); err != nil {
 			t.Fatalf("search document: %v", err)
 		}
 	})
 
-	if !strings.Contains(output, "ID\tNAME\tSTATUS\tMIME\tIMPORTED") &&
-		!strings.Contains(output, "ID  NAME  STATUS  MIME  IMPORTED") {
-		t.Fatalf("search output missing flat table header:\n%s", output)
+	assertOutputContainsAll(t, output, []string{
+		"ID",
+		"NAME",
+		"STATUS",
+		"MIME",
+		"IMPORTED",
+		"receipt.txt",
+		"imported",
+		"text/plain",
+	})
+}
+
+func TestRunSearchRespectsLimit(t *testing.T) {
+	dataDir := t.TempDir()
+	tmpDir := t.TempDir()
+
+	files := []string{
+		fileWithContent(t, tmpDir, "first.txt", "shared search term"),
+		fileWithContent(t, tmpDir, "second.txt", "shared search term"),
+		fileWithContent(t, tmpDir, "third.txt", "shared search term"),
 	}
 
-	if !strings.Contains(output, "invoice.txt") {
-		t.Fatalf("search output missing imported document name:\n%s", output)
+	for _, path := range files {
+		captureStdout(t, func() {
+			if err := Run([]string{"import", "-data-dir", dataDir, path}); err != nil {
+				t.Fatalf("import %s: %v", path, err)
+			}
+		})
+	}
+
+	output := captureStdout(t, func() {
+		if err := Run([]string{"search", "-data-dir", dataDir, "-limit", "2", "shared"}); err != nil {
+			t.Fatalf("search document: %v", err)
+		}
+	})
+
+	if got := strings.Count(output, "imported"); got != 2 {
+		t.Fatalf("search returned %d rows, want 2:\n%s", got, output)
+	}
+}
+
+func fileWithContent(t *testing.T, dir string, name string, content string) string {
+	t.Helper()
+
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", name, err)
+	}
+
+	return path
+}
+
+func assertOutputContainsAll(t *testing.T, output string, parts []string) {
+	t.Helper()
+
+	for _, part := range parts {
+		if !strings.Contains(output, part) {
+			t.Fatalf("output missing %q:\n%s", part, output)
+		}
 	}
 }
 
@@ -71,8 +122,10 @@ func captureStdout(t *testing.T, fn func()) string {
 	fn()
 
 	if err := writePipe.Close(); err != nil {
+		os.Stdout = oldStdout
 		t.Fatalf("close stdout writer: %v", err)
 	}
+
 	os.Stdout = oldStdout
 
 	var buf bytes.Buffer

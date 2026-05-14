@@ -101,13 +101,22 @@ func (s *Service) Import(ctx context.Context, req ImportRequest) (ImportResult, 
 		ocrResult = &extracted
 	}
 
+	indexedText := textContent(ocrResult)
+
+	if indexedText == "" {
+		indexedText, err = extractIndexableText(req.Path, mimeType.String())
+		if err != nil {
+			return ImportResult{}, err
+		}
+	}
+
 	if s.searchIndex != nil {
 		if err := s.searchIndex.Index(ctx, search.IndexedDocument{
 			DocumentID:       doc.ID,
 			Title:            doc.Title,
 			OriginalFilename: doc.OriginalFilename,
 			DisplayName:      doc.DisplayName,
-			TextContent:      textContent(ocrResult),
+			TextContent:      indexedText,
 		}); err != nil {
 			return ImportResult{}, err
 		}
@@ -208,4 +217,51 @@ func (s *Service) Export(ctx context.Context, documentID int64, outDir string, o
 		return fmt.Errorf("close exported document: %w", err)
 	}
 	return nil
+}
+
+const maxIndexedTextBytes = 1 << 20 // 1 MiB
+
+func extractIndexableText(path string, mimeType string) (string, error) {
+	if !isPlainTextLike(mimeType) {
+		return "", nil
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read text content for search index: %w", err)
+	}
+
+	if len(data) > maxIndexedTextBytes {
+		data = data[:maxIndexedTextBytes]
+	}
+
+	return string(data), nil
+}
+
+func isPlainTextLike(mimeType string) bool {
+	mimeType = baseMimeType(mimeType)
+
+	if strings.HasPrefix(mimeType, "text/") {
+		return true
+	}
+
+	switch mimeType {
+	case
+		"application/json",
+		"application/xml",
+		"application/x-yaml",
+		"application/yaml",
+		"application/toml":
+		return true
+	default:
+		return false
+	}
+}
+
+func baseMimeType(mimeType string) string {
+	base, _, found := strings.Cut(mimeType, ";")
+	if !found {
+		return strings.TrimSpace(mimeType)
+	}
+	return strings.TrimSpace(base)
 }

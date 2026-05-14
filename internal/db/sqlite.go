@@ -11,6 +11,12 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+var SQLitePragmas = fmt.Sprintf(`
+PRAGMA foreign_keys = ON;
+PRAGMA journal_mode = WAL;
+PRAGMA busy_timeout = %d;
+`, int((5 * time.Second).Milliseconds()))
+
 type Config struct {
 	DataDir string
 	File    string
@@ -67,12 +73,6 @@ func initialize(ctx context.Context, database *sql.DB) error {
 
 	return nil
 }
-
-var SQLitePragmas = fmt.Sprintf(`
-PRAGMA foreign_keys = ON;
-PRAGMA journal_mode = WAL;
-PRAGMA busy_timeout = %d;
-`, int((5 * time.Second).Milliseconds()))
 
 func Remove(config Config) error {
 	dataDir := config.DataDir
