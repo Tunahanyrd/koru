@@ -13,8 +13,10 @@ The core loop works:
 
 - `koru import <path>` stores a document.
 - `koru export <document-id> [out-dir]` restores a document.
+- `koru list` shows imported documents.
 - Blobs are content-addressed by SHA-256 of the original bytes.
 - Stored blob bytes are hashed separately.
+- Export verifies both stored bytes and restored original bytes.
 - Zstd compression is supported.
 - Duplicate imports share one blob but create separate document records.
 - Duplicate display names become `name.ext`, `name (1).ext`, `name (2).ext`.
@@ -35,7 +37,9 @@ Some pieces are intentionally still early:
 go build -o ./bin/koru ./cmd/koru
 
 ./bin/koru import ./README.md
+./bin/koru list
 ./bin/koru export 1 ./out
+./bin/koru export 1 ./out --overwrite
 ./bin/koru ocr -lang tur+eng -max-pages 1 ./scan.pdf
 ```
 
@@ -52,6 +56,7 @@ You can use another data directory:
 
 ```bash
 koru import -data-dir ~/.local/share/koru ./contract.pdf
+koru list -data-dir ~/.local/share/koru
 koru export -data-dir ~/.local/share/koru 1 ./out
 ```
 
@@ -59,6 +64,7 @@ koru export -data-dir ~/.local/share/koru 1 ./out
 
 ```text
 koru import [flags] <path>
+koru list [flags]
 koru export [flags] <document-id> [out-dir]
 koru ocr [flags] <pdf>
 koru doctor
@@ -66,7 +72,14 @@ koru backup <path>
 koru serve
 ```
 
-Only `import`, `export`, and `ocr` are currently implemented.
+Only `import`, `list`, `export`, and `ocr` are currently implemented.
+
+Useful flags:
+
+```text
+koru list -flat
+koru export <document-id> [out-dir] --overwrite
+```
 
 ## Design Shape
 

@@ -3,7 +3,9 @@ package db
 import (
 	"context"
 	"testing"
+	"time"
 
+	"koru/internal/blob"
 	"koru/internal/document"
 )
 
@@ -71,5 +73,59 @@ func TestListWithFolderPaths(t *testing.T) {
 	}
 	if entries[1].Document.DisplayName != "report.txt" || entries[1].FolderPath != "Okul/Lab" {
 		t.Fatalf("folder entry = (%q, %q), want report.txt in Okul/Lab", entries[1].Document.DisplayName, entries[1].FolderPath)
+	}
+}
+
+func TestSaveImportResolvesDuplicateDisplayNames(t *testing.T) {
+	ctx := context.Background()
+	database, err := Open(ctx, Config{DataDir: t.TempDir()})
+	if err != nil {
+		t.Fatalf("Open returned error: %v", err)
+	}
+	defer database.Close()
+
+	repo := NewDocumentRepository(database)
+	storedBlob := blob.StoreResult{
+		SourceSHA256:     "source-duplicate",
+		StoredSHA256:     "stored-duplicate",
+		RelativePath:     "so/ur/source-duplicate.blob",
+		OriginalSize:     10,
+		StoredSize:       8,
+		MimeType:         "text/plain",
+		Compression:      blob.CompressionZstd,
+		CompressionLevel: 3,
+		Encryption:       blob.EncryptionNone,
+	}
+
+	var names []string
+	for i := 0; i < 3; i++ {
+		doc := testDocument("file.txt")
+		saved, err := repo.SaveImport(ctx, doc, storedBlob)
+		if err != nil {
+			t.Fatalf("SaveImport %d returned error: %v", i, err)
+		}
+		names = append(names, saved.DisplayName)
+	}
+
+	want := []string{"file.txt", "file (1).txt", "file (2).txt"}
+	for i := range want {
+		if names[i] != want[i] {
+			t.Fatalf("names[%d] = %q, want %q; all names: %+v", i, names[i], want[i], names)
+		}
+	}
+}
+
+func testDocument(displayName string) document.Document {
+	now := time.Date(2026, 5, 14, 12, 0, 0, 0, time.UTC)
+	return document.Document{
+		Title:            "file",
+		OriginalFilename: displayName,
+		DisplayName:      displayName,
+		Extension:        ".txt",
+		MimeType:         "text/plain",
+		Status:           document.StatusImported,
+		CreatedAt:        now,
+		UpdatedAt:        now,
+		ImportedAt:       now,
 	}
 }

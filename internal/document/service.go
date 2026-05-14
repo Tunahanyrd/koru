@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"koru/internal/apperrors"
 	"koru/internal/blob"
 	"koru/internal/ocr"
 	"koru/internal/search"
@@ -17,9 +18,10 @@ import (
 )
 
 var (
-	ErrMissingBlobStorage = errors.New("document blob storage is nil")
-	ErrMissingRepository  = errors.New("document repository is nil")
-	ErrMissingPath        = errors.New("document path is empty")
+	ErrMissingBlobStorage      = errors.New("document blob storage is nil")
+	ErrMissingRepository       = errors.New("document repository is nil")
+	ErrMissingPath             = errors.New("document path is empty")
+	ErrExportDestinationExists = errors.New("export destination exists")
 )
 
 type Service struct {
@@ -187,13 +189,19 @@ func (s *Service) Export(ctx context.Context, documentID int64, outDir string, o
 			0644)
 	}
 	if err != nil {
-		return err
+		if errors.Is(err, os.ErrExist) {
+			return fmt.Errorf("%w: %s (use --overwrite to replace it)", ErrExportDestinationExists, outPath)
+		}
+		return fmt.Errorf("open export destination %s: %w", outPath, err)
 	}
 
 	_, err = s.storage.Extract(ctx, obj, file)
 	if err != nil {
 		_ = file.Close()
 		_ = os.Remove(outPath)
+		if errors.Is(err, apperrors.ErrStoredHashMismatch) || errors.Is(err, apperrors.ErrSourceHashMismatch) {
+			return fmt.Errorf("export integrity check failed for document %d: %w", documentID, err)
+		}
 		return err
 	}
 	if err := file.Close(); err != nil {

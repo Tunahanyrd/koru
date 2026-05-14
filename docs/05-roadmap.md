@@ -1,52 +1,98 @@
 # Roadmap
 
-## Done: Local Storage Core
+Koru is currently in the local storage core phase. The main loop is now solid:
+import original bytes, store them once, verify both stored and restored bytes,
+and export without silently overwriting user files.
+
+## v0.1: Local Storage Core
+
+Done:
 
 - Go module and `koru` CLI entrypoint
 - SQLite schema initialization
 - Filesystem-backed blob storage
-- SHA-256 original byte hashing
-- SHA-256 stored byte hashing
-- Zstd compression
 - Content-addressed blob layout
-- Blob extraction with stored hash verification
+- SHA-256 hashing for original bytes
+- SHA-256 hashing for stored bytes
+- Zstd compression
+- Duplicate blob deduplication by `source_sha256`
+- Duplicate document records for repeated imports
+- Duplicate display-name resolution
 - Document import service
 - Document export service
-- Duplicate display-name resolution
+- Export overwrite protection with explicit `--overwrite`
+- Export verification for both `stored_sha256` and `source_sha256`
+- Unix-style CLI flag handling after positional args
+- `koru list` with folder-tree output and `-flat` table mode
 - SQLite FTS5 index package
 - PDF/Tesseract OCR package
-- Avoid overwriting existing files on export
-- Add a `list` command for quick inspection with tree view
-- Verify `source_sha256` during export
+- Focused repository tests for duplicate names
+- Focused export tests for overwrite and source-hash behavior
+- Clearer user-facing export errors
+- README command list and examples for `list` and `--overwrite`
 
-## Next: Polish The Core
+## Next: Search CLI
 
-- Add a `search` command over `document_fts`
-- Add focused repository tests for duplicate names and export metadata
-- Make compression mime-aware
+The search index exists, but there is no user-facing command yet.
+
+First useful version:
+
+- Add `koru search [flags] <query>`
+- Use `document_fts MATCH` through `internal/search`
+- Hydrate result document IDs through the document repository
+- Print results in the same style as `koru list -flat`
+- Support `-limit`
+- Return no error for empty/no-result searches
+
+Later search polish:
+
+- Include folder path in search output
+- Add snippets or highlighted matches
+- Search OCR text after OCR jobs are wired
+- Add a rebuild-search command or doctor repair mode
+
+## v0.2: Compression Policy
+
+Compression works, but policy is still caller-driven.
+
+- Make compression MIME-aware
+- Compress text-like inputs by default
+- Skip already-compressed formats by default
 - Keep uncompressed bytes when zstd makes output larger
+- Record the final selected compression mode in blob metadata
 
-## v0.2: Derived Data And Jobs
+## v0.3: Derived Data And Jobs
+
+OCR code exists, but derived data and background processing are not wired into
+the import flow.
 
 - Create OCR jobs during import
 - Add a simple worker loop
 - Store OCR text as a compressed derived blob
 - Index OCR text after extraction
 - Track job attempts and failures
-- Rebuild the FTS index
+- Rebuild the FTS index from stored metadata and derived text
 
-## v0.3: Reliability Tools
+## v0.4: Reliability Tools
+
+`koru doctor` should become the safe health check for local storage.
 
 - Implement `koru doctor`
-- Verify DB rows against blob files
-- Detect missing blobs
+- Verify every DB blob row has a file
+- Verify every blob file hash matches `stored_sha256`
+- Verify every document references an existing blob
 - Detect orphan blob files
+- Detect stuck jobs
 - Rebuild derived data
-- Prune safe orphans
+- Rebuild search index
+- Prune safe orphans with an explicit flag
 - Add backup archive command
 - Add restore command
 
-## v0.4: Desktop Experience
+## v0.5: Desktop Experience
+
+The desktop app should expose the same boring, local-first model without hiding
+the data directory from the user.
 
 - Package a desktop shell
 - Drag-and-drop import
@@ -57,10 +103,12 @@
 - Export/open-in-folder action
 - OCR status and retry action
 - Preview/thumbnail surface
+- Health check status
 
 ## Later
 
 - Optional vault mode encryption
+- Plaintext metadata warnings for encrypted vaults
 - Folder import watcher
 - Better OCR preprocessing
 - Smart metadata extraction
