@@ -30,19 +30,8 @@ Done:
 - Focused export tests for overwrite and source-hash behavior
 - Clearer user-facing export errors
 - README command list and examples for `list` and `--overwrite`
-
-## Next: Search CLI
-
-The search index exists, but there is no user-facing command yet.
-
-First useful version:
-
-- Add `koru search [flags] <query>`
-- Use `document_fts MATCH` through `internal/search`
-- Hydrate result document IDs through the document repository
-- Print results in the same style as `koru list -flat`
-- Support `-limit`
-- Return no error for empty/no-result searches
+- `koru search` added with `-limit`
+- Search results print in the same style as `koru list -flat`
 
 Later search polish:
 

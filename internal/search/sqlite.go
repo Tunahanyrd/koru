@@ -68,6 +68,15 @@ func (s *SQLiteIndex) Remove(ctx context.Context, documentID int64) error {
 	return err
 }
 
+// Search returns document IDs whose indexed fields match the plain-text query.
+//
+// The query is normalized with BuildMatchQuery before being passed to SQLite
+// FTS5, so callers should pass user input directly rather than constructing
+// MATCH expressions themselves.
+//
+// Empty input and no-result searches both return an empty slice and nil error.
+// The returned IDs must be hydrated by the document repository; this package
+// only owns the search index boundary.
 func (s *SQLiteIndex) Search(ctx context.Context, query string, limit int) ([]Result, error) {
 	if err := s.validate(); err != nil {
 		return nil, err
@@ -77,7 +86,6 @@ func (s *SQLiteIndex) Search(ctx context.Context, query string, limit int) ([]Re
 	if matchQuery == "" {
 		return nil, nil
 	}
-
 	rows, err := s.db.QueryContext(ctx, searchDocumentIDsSQL, matchQuery, NormalizeLimit(limit))
 	if err != nil {
 		return nil, err
@@ -85,7 +93,7 @@ func (s *SQLiteIndex) Search(ctx context.Context, query string, limit int) ([]Re
 	defer rows.Close()
 
 	var results []Result
-	for rows.Next() {
+	for rows.Next() { // database cursor loop
 		var result Result
 		if err := rows.Scan(&result.DocumentID); err != nil {
 			return nil, err

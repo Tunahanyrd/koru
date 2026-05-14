@@ -17,20 +17,31 @@ func Run(args []string) error {
 	switch args[0] {
 	case "serve":
 		return commandNotImplemented("serve")
+
 	case "import":
 		return runImport(args[1:])
+
 	case "list":
 		return runList(args[1:])
+
+	case "search":
+		return runSearch(args[1:])
+
 	case "export":
 		return runExport(args[1:])
+
 	case "doctor":
 		return commandNotImplemented("doctor")
+
 	case "backup":
 		return commandNotImplemented("backup")
+
 	case "ocr":
 		return runOCR(args[1:])
+
 	case "help", "-h", "--help":
 		return printHelp()
+
 	default:
 		return fmt.Errorf("unknown command: %s", args[0])
 	}
@@ -42,24 +53,29 @@ func printHelp() error {
 Usage:
   koru serve
   koru import <path>
-  koru list
+  koru list [flags]
+  koru search [flags] <query>
   koru export <document-id> [out-dir]
   koru doctor
   koru backup <path>
   koru ocr [flags] <pdf>
 
+Search flags:
+  --limit int
+        Maximum search results to show (default 20)
+
 OCR flags:
-  -lang string
+  --lang string
         Tesseract language, for example eng, tur, or tur+eng (default "eng")
-  -dpi int
+  --dpi int
         PDF render DPI for OCR fallback (default 300)
-  -max-pages int
+  --max-pages int
         Maximum pages to process; 0 means all pages
-  -otsu
+  --otsu
         Apply Otsu binarization before Tesseract
-  -psm string
+  --psm string
         Tesseract page segmentation mode (default "3")
-  -no-text-layer
+  --no-text-layer
         Always render pages and run OCR even if PDF text layer exists`)
 	return nil
 }

@@ -12,6 +12,15 @@ func NormalizeLimit(limit int) int {
 	return limit
 }
 
+// BuildMatchQuery converts plain user search text into a safe SQLite FTS5
+// MATCH query.
+//
+// Koru's search box is meant to accept normal text, not raw FTS syntax.
+// Each whitespace-separated term is quoted before being joined back together,
+// so characters that have meaning in FTS5 do not accidentally change the query.
+//
+// Empty or whitespace-only input returns an empty string. Callers treat that as
+// a valid empty search, not an error.
 func BuildMatchQuery(query string) string {
 	terms := strings.Fields(query)
 	if len(terms) == 0 {
