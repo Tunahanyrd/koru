@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"koru/internal/apperrors"
 	"koru/internal/blob"
 	"koru/internal/document"
 )
@@ -126,7 +127,9 @@ func (r *DocumentRepository) GetWithStoredObject(ctx context.Context, documentID
 		compression string
 		encryption  string
 	)
-	if err := scanDocumentWithExtra(r.db.QueryRowContext(ctx, selectDocumentWithStoredObjectSQL, documentID), &doc,
+	if err := scanDocumentWithExtra(r.db.QueryRowContext(ctx,
+		selectDocumentWithStoredObjectSQL, documentID),
+		&doc,
 		&obj.RelativePath,
 		&obj.SourceSHA256,
 		&obj.StoredSHA256,
@@ -336,18 +339,81 @@ func (r *DocumentRepository) ListWithFolderPaths(ctx context.Context, filter doc
 	return entries, nil
 }
 
+func (r *DocumentRepository) ListTrash(ctx context.Context, filter document.ListFilter) ([]document.Document, error) {
+	if err := r.validate(); err != nil {
+		return nil, err
+	}
+
+	limit := normalizeDocumentListLimit(filter.Limit)
+	offset := filter.Offset
+	if offset < 0 {
+		offset = 0
+	}
+
+	rows, err := r.db.QueryContext(ctx, listTrashDocumentsSQL, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var docs []document.Document
+	for rows.Next() {
+		doc, err := scanDocument(rows)
+		if err != nil {
+			return nil, err
+		}
+		docs = append(docs, doc)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return docs, nil
+}
+
 func (r *DocumentRepository) SoftDelete(ctx context.Context, id int64) error {
 	if err := r.validate(); err != nil {
 		return err
 	}
 
 	now := time.Now().UTC()
-	if _, err := r.db.ExecContext(ctx, softDeleteDocumentSQL, formatDBTime(now), formatDBTime(now), id); err != nil {
+	result, err := r.db.ExecContext(ctx, softDeleteDocumentSQL, formatDBTime(now), formatDBTime(now), id)
+	if err != nil {
 		return err
 	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return apperrors.ErrDocumentNotFound
+	}
+
 	return nil
 }
 
+func (r *DocumentRepository) Restore(ctx context.Context, id int64) error {
+	if err := r.validate(); err != nil {
+		return err
+	}
+
+	now := time.Now().UTC()
+	result, err := r.db.ExecContext(ctx, restoreDocumentSQL, formatDBTime(now), id)
+	if err != nil {
+		return err
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return apperrors.ErrDocumentNotFound
+	}
+
+	return nil
+}
 func (r *DocumentRepository) validate() error {
 	if r == nil || r.db == nil {
 		return ErrMissingDocumentDB

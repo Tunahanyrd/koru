@@ -49,7 +49,7 @@ go build -o ./bin/koru ./cmd/koru
 ./bin/koru export 1 ./out
 ./bin/koru export 1 ./out --overwrite
 ./bin/koru ocr -lang tur+eng -max-pages 1 ./scan.pdf
-````
+```
 
 By default Koru writes local data under:
 
@@ -176,8 +176,8 @@ deduplication.
 
 On export, Koru verifies both:
 
-* the stored blob bytes still match `stored_sha256`
-* the restored original bytes still match `source_sha256`
+- the stored blob bytes still match `stored_sha256`
+- the restored original bytes still match `source_sha256`
 
 If verification fails, export removes the partial output file and returns an
 error.

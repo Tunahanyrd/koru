@@ -103,7 +103,15 @@ b.compression,
 b.encryption
 FROM documents d
 JOIN blobs b ON b.id = d.blob_id
-WHERE d.id = ?;
+WHERE d.id = ?
+AND d.deleted_at IS NULL;
+`
+const listTrashDocumentsSQL = `
+SELECT ` + selectDocumentColumnsSQL + `
+FROM documents
+WHERE deleted_at IS NOT NULL
+ORDER BY imported_at DESC, id DESC
+LIMIT ? OFFSET ?;
 `
 
 const listDocumentsSQL = `
@@ -149,4 +157,10 @@ const softDeleteDocumentSQL = `
 UPDATE documents
 SET deleted_at = ?, updated_at = ?
 WHERE id = ? AND deleted_at IS NULL;
+`
+
+const restoreDocumentSQL = `
+UPDATE documents
+SET deleted_at = NULL, updated_at = ?
+WHERE id = ? AND deleted_at IS NOT NULL;
 `

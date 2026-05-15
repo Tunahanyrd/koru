@@ -52,6 +52,17 @@ Done:
 - Keep uncompressed bytes when zstd makes output larger
 - Record the final selected compression mode in blob metadata
 
+## v0.2.5: Folders And Trash
+
+- Add `koru delete <document-id>` as soft delete
+- Add `koru restore <document-id>`
+- Add `koru list --trash`
+- Treat Trash as a virtual folder/view, not a real folder row
+- Add folder creation command
+- Add import into folder
+- Add move document to folder
+- Keep restore returning documents to their original folder
+- 
 ## v0.3: Derived Data And Jobs
 
 OCR code exists, but derived data and background processing are not wired into

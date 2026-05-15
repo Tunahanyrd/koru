@@ -30,6 +30,12 @@ func Run(args []string) error {
 	case "export":
 		return runExport(args[1:])
 
+	case "delete":
+		return runDelete(args[1:])
+
+	case "restore":
+		return runRestore(args[1:])
+
 	case "doctor":
 		return commandNotImplemented("doctor")
 
@@ -56,9 +62,19 @@ Usage:
   koru list [flags]
   koru search [flags] <query>
   koru export <document-id> [out-dir]
+  koru delete <document-id>
+  koru restore <document-id>
   koru doctor
   koru backup <path>
   koru ocr [flags] <pdf>
+
+List flags:
+  --flat
+        Show documents as a table instead of a folder tree
+  --trash
+        List only trashed documents
+  --all
+        Include deleted documents
 
 Search flags:
   --limit int

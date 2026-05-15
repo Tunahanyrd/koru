@@ -18,5 +18,6 @@ var (
 )
 
 var (
-	ErrDataNotCreated = errors.New("data cannot be created")
+	ErrDataNotCreated   = errors.New("data cannot be created")
+	ErrDocumentNotFound = errors.New("document not found")
 )
