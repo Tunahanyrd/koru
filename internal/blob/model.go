@@ -17,6 +17,7 @@ type Storage struct {
 const (
 	CompressionNone     Compression    = "none"
 	CompressionZstd     Compression    = "zstd"
+	CompressionAuto     Compression    = "auto"
 	EncryptionNone      EncryptionMode = "none"
 	EncryptionXChaCha20 EncryptionMode = "xchacha20poly1305"
 )

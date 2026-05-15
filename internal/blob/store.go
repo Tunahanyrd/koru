@@ -6,27 +6,38 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
-	"koru/internal/apperrors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 
+	"koru/internal/apperrors"
+
 	"github.com/klauspost/compress/zstd"
 )
 
+const defaultCompressionLevel = 3
+
 func NewStorage(baseDir string) Storage {
-	return Storage{baseDir: baseDir,
+	return Storage{
+		baseDir: baseDir,
 		tempDir: filepath.Join(baseDir, "tmp"),
-		blobDir: filepath.Join(baseDir, "blobs")}
+		blobDir: filepath.Join(baseDir, "blobs"),
+	}
 }
 
 func (s *Storage) Store(ctx context.Context, req StoreRequest) (StoreResult, error) {
 	if err := s.validate(); err != nil {
 		return StoreResult{}, err
 	}
+
 	req = normalizeStoreReq(req)
 	if err := validateStoreReq(req); err != nil {
+		return StoreResult{}, err
+	}
+
+	req.Compression = ChooseCompression(req.MimeType, req.Compression)
+	if err := validateSelectedCompression(req); err != nil {
 		return StoreResult{}, err
 	}
 
@@ -41,6 +52,7 @@ func (s *Storage) Store(ctx context.Context, req StoreRequest) (StoreResult, err
 	if err != nil {
 		return StoreResult{}, fmt.Errorf("%w: %w", apperrors.ErrDataNotCreated, err)
 	}
+
 	tmpPath := tmpFile.Name()
 	removeTemp := true
 	defer func() {
@@ -51,6 +63,7 @@ func (s *Storage) Store(ctx context.Context, req StoreRequest) (StoreResult, err
 
 	hOriginal := sha256.New()
 	teeReader := io.TeeReader(req.Source, hOriginal)
+
 	hStored := sha256.New()
 	storedWriter := io.MultiWriter(tmpFile, hStored)
 
@@ -97,7 +110,6 @@ func (s *Storage) Store(ctx context.Context, req StoreRequest) (StoreResult, err
 		CompressionLevel: req.CompressionLevel,
 		Encryption:       req.Encryption,
 	}, nil
-
 }
 
 func (s *Storage) validate() error {
@@ -116,27 +128,25 @@ func validateStoreReq(req StoreRequest) error {
 	}
 
 	switch req.Compression {
-	case CompressionNone, CompressionZstd:
+	case CompressionAuto, CompressionNone, CompressionZstd:
 	default:
 		return apperrors.ErrInvalidCompression
 	}
 
-	if req.Compression == CompressionZstd {
-		if req.CompressionLevel < 1 || req.CompressionLevel > 22 {
-			return apperrors.ErrInvalidCompressionLv
-		}
-
-	}
 	return nil
 }
 
 func normalizeStoreReq(req StoreRequest) StoreRequest {
 	if req.Compression == "" {
-		req.Compression = CompressionNone
+		req.Compression = CompressionAuto
+	}
+	if req.CompressionLevel == 0 {
+		req.CompressionLevel = defaultCompressionLevel
 	}
 	if req.Encryption == "" {
 		req.Encryption = EncryptionNone
 	}
+
 	return req
 }
 
@@ -148,21 +158,26 @@ func writeStoredBlob(ctx context.Context, source io.Reader, stored io.Writer, re
 		if _, err := copyWithContext(ctx, stored, counter); err != nil {
 			return 0, fmt.Errorf("store blob bytes: %w", err)
 		}
+
 	case CompressionZstd:
-		encoder, err := zstd.NewWriter(stored,
-			zstd.WithEncoderLevel(zstd.EncoderLevel(req.CompressionLevel)),
+		encoder, err := zstd.NewWriter(
+			stored,
+			zstd.WithEncoderLevel(zstd.EncoderLevelFromZstd(req.CompressionLevel)),
 			zstd.WithEncoderConcurrency(max(1, runtime.NumCPU()/2)),
 		)
 		if err != nil {
 			return 0, fmt.Errorf("create zstd encoder: %w", err)
 		}
+
 		if _, err := copyWithContext(ctx, encoder, counter); err != nil {
 			_ = encoder.Close()
 			return 0, fmt.Errorf("compress blob bytes: %w", err)
 		}
+
 		if err := encoder.Close(); err != nil {
 			return 0, fmt.Errorf("flush zstd encoder: %w", err)
 		}
+
 	default:
 		return 0, apperrors.ErrInvalidCompression
 	}
@@ -174,6 +189,7 @@ func copyWithContext(ctx context.Context, dst io.Writer, src io.Reader) (int64, 
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
+
 	return io.Copy(dst, readerWithContext{ctx: ctx, reader: src})
 }
 
@@ -186,6 +202,7 @@ func (r readerWithContext) Read(p []byte) (int, error) {
 	if err := r.ctx.Err(); err != nil {
 		return 0, err
 	}
+
 	return r.reader.Read(p)
 }
 
@@ -197,5 +214,6 @@ type countingReader struct {
 func (r *countingReader) Read(p []byte) (int, error) {
 	n, err := r.reader.Read(p)
 	r.n += int64(n)
+
 	return n, err
 }

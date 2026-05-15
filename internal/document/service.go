@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	stdmime "mime"
 	"os"
 	"path/filepath"
 	"strings"
@@ -94,6 +95,7 @@ func (s *Service) Import(ctx context.Context, req ImportRequest) (ImportResult, 
 		extractReq := req.OCR
 		extractReq.Path = req.Path
 		extractReq.MimeType = mimeType.String()
+
 		extracted, err := s.ocr.Extract(ctx, extractReq)
 		if err != nil {
 			return ImportResult{}, err
@@ -102,7 +104,6 @@ func (s *Service) Import(ctx context.Context, req ImportRequest) (ImportResult, 
 	}
 
 	indexedText := textContent(ocrResult)
-
 	if indexedText == "" {
 		indexedText, err = extractIndexableText(req.Path, mimeType.String())
 		if err != nil {
@@ -130,44 +131,12 @@ func (s *Service) Import(ctx context.Context, req ImportRequest) (ImportResult, 
 	}, nil
 }
 
-func (s *Service) validate() error {
-	if s == nil || s.storage == nil {
-		return ErrMissingBlobStorage
-	}
-	if s.repository == nil {
-		return ErrMissingRepository
-	}
-	return nil
-}
-
-func titleForImport(req ImportRequest, path string) string {
-	if strings.TrimSpace(req.Title) != "" {
-		return strings.TrimSpace(req.Title)
-	}
-	name := filepath.Base(path)
-	ext := filepath.Ext(name)
-	return strings.TrimSuffix(name, ext)
-}
-
-func displayNameForImport(req ImportRequest, path string) string {
-	if strings.TrimSpace(req.DisplayName) != "" {
-		return strings.TrimSpace(req.DisplayName)
-	}
-	return filepath.Base(path)
-}
-
-func textContent(result *ocr.ExtractResult) string {
-	if result == nil {
-		return ""
-	}
-	return result.Text
-}
-
 func (s *Service) Export(ctx context.Context, documentID int64, outDir string, overwrite bool) error {
 	var (
 		file *os.File
 		err  error
 	)
+
 	if err := s.validate(); err != nil {
 		return err
 	}
@@ -190,12 +159,14 @@ func (s *Service) Export(ctx context.Context, documentID int64, outDir string, o
 		file, err = os.OpenFile(
 			outPath,
 			os.O_CREATE|os.O_WRONLY|os.O_TRUNC,
-			0644,
+			0o644,
 		)
 	} else {
-		file, err = os.OpenFile(outPath,
+		file, err = os.OpenFile(
+			outPath,
 			os.O_CREATE|os.O_EXCL|os.O_WRONLY,
-			0644)
+			0o644,
+		)
 	}
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
@@ -208,15 +179,54 @@ func (s *Service) Export(ctx context.Context, documentID int64, outDir string, o
 	if err != nil {
 		_ = file.Close()
 		_ = os.Remove(outPath)
+
 		if errors.Is(err, apperrors.ErrStoredHashMismatch) || errors.Is(err, apperrors.ErrSourceHashMismatch) {
 			return fmt.Errorf("export integrity check failed for document %d: %w", documentID, err)
 		}
 		return err
 	}
+
 	if err := file.Close(); err != nil {
 		return fmt.Errorf("close exported document: %w", err)
 	}
+
 	return nil
+}
+
+func (s *Service) validate() error {
+	if s == nil || s.storage == nil {
+		return ErrMissingBlobStorage
+	}
+	if s.repository == nil {
+		return ErrMissingRepository
+	}
+	return nil
+}
+
+func titleForImport(req ImportRequest, path string) string {
+	if strings.TrimSpace(req.Title) != "" {
+		return strings.TrimSpace(req.Title)
+	}
+
+	name := filepath.Base(path)
+	ext := filepath.Ext(name)
+	return strings.TrimSuffix(name, ext)
+}
+
+func displayNameForImport(req ImportRequest, path string) string {
+	if strings.TrimSpace(req.DisplayName) != "" {
+		return strings.TrimSpace(req.DisplayName)
+	}
+
+	return filepath.Base(path)
+}
+
+func textContent(result *ocr.ExtractResult) string {
+	if result == nil {
+		return ""
+	}
+
+	return result.Text
 }
 
 const maxIndexedTextBytes = 1 << 20 // 1 MiB
@@ -259,9 +269,10 @@ func isPlainTextLike(mimeType string) bool {
 }
 
 func baseMimeType(mimeType string) string {
-	base, _, found := strings.Cut(mimeType, ";")
-	if !found {
+	mediaType, _, err := stdmime.ParseMediaType(mimeType)
+	if err != nil {
 		return strings.TrimSpace(mimeType)
 	}
-	return strings.TrimSpace(base)
+
+	return strings.TrimSpace(mediaType)
 }

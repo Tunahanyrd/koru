@@ -15,7 +15,7 @@ import (
 func runImport(args []string) error {
 	flags := flag.NewFlagSet("import", flag.ContinueOnError)
 	dataDir := flags.String("data-dir", ".koru", "koru data directory")
-	compression := flags.String("compression", "zstd", "compression: none or zstd")
+	compression := flags.String("compression", "auto", "compression: none or zstd")
 	level := flags.Int("compression-level", 3, "compression level")
 
 	if err := flags.Parse(normalizeFlagArgs(flags, args)); err != nil {
