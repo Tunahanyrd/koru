@@ -51,19 +51,49 @@ Done:
 - Skip already-compressed formats by default
 - Keep uncompressed bytes when zstd makes output larger
 - Record the final selected compression mode in blob metadata
+## v0.2.5: Trash And Organization Pivot
 
-## v0.2.5: Folders And Trash
+Done:
 
+- Add `koru delete <document-id>` as soft delete
+- Add `koru restore <document-id>`
+- Add `koru list --trash`
+- Keep restore returning documents to their original folder/state
+
+Canceled:
+
+- Folder-based organization approach
 - Add folder creation command
 - Add import into folder
 - Add move document to folder
 
-Done:
-- Add `koru delete <document-id>` as soft delete
-- Add `koru restore <document-id>`
-- Add `koru list --trash`
-- Treat Trash as a virtual folder/view, not a real folder row
-- Keep restore returning documents to their original folder
+Note:
+
+Trash remains a virtual view backed by `deleted_at`, not a real folder row.
+
+New Plan:
+
+Koru will move away from filesystem-style folders and toward a tag-driven, board-based organization model.
+
+Documents will be organized through:
+
+- tags
+- search
+- visual boards
+- shared-tag connections
+- manual links between documents
+- later semantic similarity / kNN clustering
+
+The desktop experience should feel closer to a local-first document investigation board than a folder-based file manager.
+
+Initial direction:
+
+- Add document tags
+- Add tag search/filtering
+- Add automatic tag suggestions for text-like documents
+- Model boards as visual surfaces containing document cards
+- Connect documents that share tags
+- Keep Trash as a virtual system view
 
 ## v0.3: Derived Data And Jobs
 
@@ -101,7 +131,6 @@ the data directory from the user.
 - Package a desktop shell
 - Drag-and-drop import
 - Document list
-- Folder tree
 - Tag editor
 - Search UI
 - Export/open-in-folder action
@@ -109,11 +138,14 @@ the data directory from the user.
 - Preview/thumbnail surface
 - Health check status
 
+Canceled:
+- Folder tree
+- Folder import watcher
+
 ## Later
 
 - Optional vault mode encryption
 - Plaintext metadata warnings for encrypted vaults
-- Folder import watcher
 - Better OCR preprocessing
 - Smart metadata extraction
 - External storage adapters
