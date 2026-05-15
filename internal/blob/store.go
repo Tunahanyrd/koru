@@ -18,6 +18,15 @@ import (
 
 const defaultCompressionLevel = 3
 
+type tempBlob struct {
+	Path         string
+	SourceSHA256 string
+	StoredSHA256 string
+	OriginalSize int64
+	StoredSize   int64
+	Compression  Compression
+}
+
 func NewStorage(baseDir string) Storage {
 	return Storage{
 		baseDir: baseDir,
@@ -48,67 +57,63 @@ func (s *Storage) Store(ctx context.Context, req StoreRequest) (StoreResult, err
 		return StoreResult{}, fmt.Errorf("create blob dir: %w", err)
 	}
 
-	tmpFile, err := os.CreateTemp(s.tempDir, "blob-*.tmp")
+	written, err := s.writeTempBlob(ctx, req)
 	if err != nil {
-		return StoreResult{}, fmt.Errorf("%w: %w", apperrors.ErrDataNotCreated, err)
-	}
-
-	tmpPath := tmpFile.Name()
-	removeTemp := true
-	defer func() {
-		if removeTemp {
-			_ = os.Remove(tmpPath)
-		}
-	}()
-
-	hOriginal := sha256.New()
-	teeReader := io.TeeReader(req.Source, hOriginal)
-
-	hStored := sha256.New()
-	storedWriter := io.MultiWriter(tmpFile, hStored)
-
-	originalSize, err := writeStoredBlob(ctx, teeReader, storedWriter, req)
-	if err != nil {
-		_ = tmpFile.Close()
 		return StoreResult{}, err
 	}
 
-	if err := tmpFile.Sync(); err != nil {
-		_ = tmpFile.Close()
-		return StoreResult{}, fmt.Errorf("sync blob temp file: %w", err)
-	}
-	if err := tmpFile.Close(); err != nil {
-		return StoreResult{}, fmt.Errorf("close blob temp file: %w", err)
+	removeTemp := true
+	defer func() {
+		if removeTemp {
+			_ = os.Remove(written.Path)
+		}
+	}()
+
+	if written.Compression == CompressionZstd && written.StoredSize >= written.OriginalSize {
+		seeker, ok := req.Source.(io.Seeker)
+		if !ok {
+			return StoreResult{}, fmt.Errorf("cannot retry uncompressed fallback: source is not seekable")
+		}
+
+		if _, err := seeker.Seek(0, io.SeekStart); err != nil {
+			return StoreResult{}, fmt.Errorf("rewind source for uncompressed fallback: %w", err)
+		}
+
+		_ = os.Remove(written.Path)
+
+		req.Compression = CompressionNone
+
+		written, err = s.writeTempBlob(ctx, req)
+		if err != nil {
+			return StoreResult{}, err
+		}
 	}
 
-	sourceSHA256 := hex.EncodeToString(hOriginal.Sum(nil))
-	storedSHA256 := hex.EncodeToString(hStored.Sum(nil))
-	relativePath := PathForSHA256(sourceSHA256)
+	relativePath := PathForSHA256(written.SourceSHA256)
 	finalPath := filepath.Join(s.blobDir, relativePath)
 
 	if err := os.MkdirAll(filepath.Dir(finalPath), 0o755); err != nil {
 		return StoreResult{}, fmt.Errorf("create blob fanout dir: %w", err)
 	}
-	if err := os.Rename(tmpPath, finalPath); err != nil {
+
+	if err := os.Rename(written.Path, finalPath); err != nil {
 		return StoreResult{}, fmt.Errorf("commit blob file: %w", err)
 	}
 	removeTemp = false
 
-	info, err := os.Stat(finalPath)
-	if err != nil {
-		return StoreResult{}, fmt.Errorf("stat stored blob: %w", err)
-	}
-
 	return StoreResult{
-		SourceSHA256:     sourceSHA256,
-		StoredSHA256:     storedSHA256,
-		RelativePath:     relativePath,
-		OriginalSize:     originalSize,
-		StoredSize:       info.Size(),
-		MimeType:         req.MimeType,
-		Compression:      req.Compression,
-		CompressionLevel: req.CompressionLevel,
-		Encryption:       req.Encryption,
+		SourceSHA256: written.SourceSHA256,
+		StoredSHA256: written.StoredSHA256,
+		RelativePath: relativePath,
+		OriginalSize: written.OriginalSize,
+		StoredSize:   written.StoredSize,
+		MimeType:     req.MimeType,
+		Compression:  written.Compression,
+		CompressionLevel: finalCompressionLevel(
+			written.Compression,
+			req.CompressionLevel,
+		),
+		Encryption: req.Encryption,
 	}, nil
 }
 
@@ -148,6 +153,57 @@ func normalizeStoreReq(req StoreRequest) StoreRequest {
 	}
 
 	return req
+}
+
+func (s *Storage) writeTempBlob(ctx context.Context, req StoreRequest) (tempBlob, error) {
+	tmpFile, err := os.CreateTemp(s.tempDir, "blob-*.tmp")
+	if err != nil {
+		return tempBlob{}, fmt.Errorf("%w: %w", apperrors.ErrDataNotCreated, err)
+	}
+
+	tmpPath := tmpFile.Name()
+	removeTemp := true
+	defer func() {
+		if removeTemp {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+
+	hOriginal := sha256.New()
+	teeReader := io.TeeReader(req.Source, hOriginal)
+
+	hStored := sha256.New()
+	storedWriter := io.MultiWriter(tmpFile, hStored)
+
+	originalSize, err := writeStoredBlob(ctx, teeReader, storedWriter, req)
+	if err != nil {
+		_ = tmpFile.Close()
+		return tempBlob{}, err
+	}
+
+	if err := tmpFile.Sync(); err != nil {
+		_ = tmpFile.Close()
+		return tempBlob{}, fmt.Errorf("sync blob temp file: %w", err)
+	}
+	if err := tmpFile.Close(); err != nil {
+		return tempBlob{}, fmt.Errorf("close blob temp file: %w", err)
+	}
+
+	info, err := os.Stat(tmpPath)
+	if err != nil {
+		return tempBlob{}, fmt.Errorf("stat blob temp file: %w", err)
+	}
+
+	removeTemp = false
+
+	return tempBlob{
+		Path:         tmpPath,
+		SourceSHA256: hex.EncodeToString(hOriginal.Sum(nil)),
+		StoredSHA256: hex.EncodeToString(hStored.Sum(nil)),
+		OriginalSize: originalSize,
+		StoredSize:   info.Size(),
+		Compression:  req.Compression,
+	}, nil
 }
 
 func writeStoredBlob(ctx context.Context, source io.Reader, stored io.Writer, req StoreRequest) (int64, error) {
@@ -191,6 +247,14 @@ func copyWithContext(ctx context.Context, dst io.Writer, src io.Reader) (int64, 
 	}
 
 	return io.Copy(dst, readerWithContext{ctx: ctx, reader: src})
+}
+
+func finalCompressionLevel(compression Compression, level int) int {
+	if compression != CompressionZstd {
+		return 0
+	}
+
+	return level
 }
 
 type readerWithContext struct {
