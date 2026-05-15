@@ -140,8 +140,8 @@ SELECT
 folder_tree.path
 FROM documents
 LEFT JOIN folder_tree ON folder_tree.id = documents.folder_id
-WHERE (? OR deleted_at IS NULL)
-ORDER BY COALESCE(folder_tree.path, ''), documents.display_name, documents.id
+WHERE (? OR documents.deleted_at IS NULL)
+ORDER BY documents.imported_at DESC, documents.id DESC
 LIMIT ? OFFSET ?;
 `
 

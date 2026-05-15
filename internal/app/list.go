@@ -44,10 +44,6 @@ func runList(args []string) error {
 		IncludeDeleted: *includeDeleted,
 	}
 
-	if *flat {
-		return printFlatList(ctx, repo, filter)
-	}
-
 	entries, err := repo.ListWithFolderPaths(ctx, filter)
 	if err != nil {
 		return err
@@ -58,23 +54,20 @@ func runList(args []string) error {
 		return nil
 	}
 
+	if *flat {
+		return printFlatListEntries(entries)
+	}
+
 	printTreeList(entries)
 	return nil
 }
 
-func printFlatList(ctx context.Context, repo *db.DocumentRepository, filter document.ListFilter) error {
-	docs, err := repo.List(ctx, filter)
-	if err != nil {
-		return err
-	}
-	if len(docs) == 0 {
-		fmt.Println("no documents")
-		return nil
-	}
-
+func printFlatListEntries(entries []db.DocumentListEntry) error {
 	writer := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(writer, "ID\tNAME\tSTATUS\tMIME\tIMPORTED")
-	for _, doc := range docs {
+
+	for _, entry := range entries {
+		doc := entry.Document
 		fmt.Fprintf(
 			writer,
 			"%d\t%s\t%s\t%s\t%s\n",
@@ -85,11 +78,13 @@ func printFlatList(ctx context.Context, repo *db.DocumentRepository, filter docu
 			doc.ImportedAt.Local().Format("2006-01-02 15:04"),
 		)
 	}
+
 	return writer.Flush()
 }
 
 func printTreeList(entries []db.DocumentListEntry) {
 	printedFolders := map[string]bool{}
+
 	for _, entry := range entries {
 		printFolderPath(entry.FolderPath, printedFolders)
 
@@ -97,6 +92,7 @@ func printTreeList(entries []db.DocumentListEntry) {
 		if entry.FolderPath != "" {
 			depth = len(strings.Split(entry.FolderPath, "/"))
 		}
+
 		doc := entry.Document
 		fmt.Printf(
 			"%s%d  %s  %s  %s\n",
@@ -120,6 +116,7 @@ func printFolderPath(path string, printed map[string]bool) {
 		if printed[current] {
 			continue
 		}
+
 		fmt.Printf("%s%s/\n", strings.Repeat("  ", i), parts[i])
 		printed[current] = true
 	}
