@@ -13,14 +13,6 @@ type DocumentTag struct {
 	TagID      int64
 }
 
-type Folder struct {
-	ID        int64
-	ParentID  *int64
-	Name      string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
 type Status string
 
 const (
@@ -41,8 +33,7 @@ type Document struct {
 	Extension        string
 	MimeType         string
 
-	FolderID *int64
-	Status   Status
+	Status Status
 
 	CreatedAt  time.Time
 	UpdatedAt  time.Time

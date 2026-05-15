@@ -73,7 +73,6 @@ func (s *Service) Import(ctx context.Context, req ImportRequest) (ImportResult, 
 
 	now := time.Now().UTC()
 	doc := Document{
-		FolderID:         req.FolderID,
 		Title:            titleForImport(req, req.Path),
 		OriginalFilename: filepath.Base(req.Path),
 		DisplayName:      displayNameForImport(req, req.Path),
@@ -85,7 +84,7 @@ func (s *Service) Import(ctx context.Context, req ImportRequest) (ImportResult, 
 		ImportedAt:       now,
 	}
 
-	doc, err = s.repository.SaveImport(ctx, doc, storedBlob)
+	doc, err = s.repository.SaveImport(ctx, doc, storedBlob, req.TagIDs)
 	if err != nil {
 		return ImportResult{}, err
 	}

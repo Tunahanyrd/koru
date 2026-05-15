@@ -12,9 +12,8 @@ INSERT INTO document_fts (
     original_filename,
     display_name,
     tags,
-    folder_path,
     text_content
-) VALUES (?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?);
 `
 
 const searchDocumentIDsSQL = `

@@ -95,6 +95,14 @@ Initial direction:
 - Connect documents that share tags
 - Keep Trash as a virtual system view
 
+## v0.2.6: Tags 
+
+- koru tag add <document-id> <tag>
+- koru tag remove <document-id> <tag>
+- koru tag list <document-id>
+- koru list --tag <tag>
+- fill search index tags
+
 ## v0.3: Derived Data And Jobs
 
 OCR code exists, but derived data and background processing are not wired into

@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strings"
 	"text/tabwriter"
 
 	"koru/internal/db"
@@ -19,7 +18,6 @@ func runList(args []string) error {
 	offset := flags.Int("offset", 0, "documents to skip")
 	includeDeleted := flags.Bool("all", false, "include deleted documents")
 	trashedOnly := flags.Bool("trash", false, "list only trashed documents")
-	flat := flags.Bool("flat", false, "show documents as a table instead of a folder tree")
 
 	if err := flags.Parse(normalizeFlagArgs(flags, args)); err != nil {
 		return err
@@ -54,12 +52,7 @@ func runList(args []string) error {
 			return nil
 		}
 
-		if *flat {
-			return printFlatDocuments(docs)
-		}
-
-		printTrashList(docs)
-		return nil
+		return printFlatDocuments(docs)
 	}
 
 	filter := document.ListFilter{
@@ -68,7 +61,7 @@ func runList(args []string) error {
 		IncludeDeleted: *includeDeleted,
 	}
 
-	entries, err := repo.ListWithFolderPaths(ctx, filter)
+	entries, err := repo.ListWithTags(ctx, filter)
 	if err != nil {
 		return err
 	}
@@ -78,72 +71,31 @@ func runList(args []string) error {
 		return nil
 	}
 
-	if *flat {
-		return printFlatListEntries(entries)
-	}
-
-	printTreeList(entries)
-	return nil
+	return printDocumentList(entries)
 }
 
-func printFlatListEntries(entries []db.DocumentListEntry) error {
+func printDocumentList(entries []db.DocumentListEntry) error {
 	writer := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(writer, "ID\tNAME\tSTATUS\tMIME\tIMPORTED")
+	fmt.Fprintln(writer, "ID\tNAME\tSTATUS\tTAGS\tIMPORTED")
 
 	for _, entry := range entries {
 		doc := entry.Document
+		tags := entry.Tags
+		if tags == "" {
+			tags = "-"
+		}
 		fmt.Fprintf(
 			writer,
 			"%d\t%s\t%s\t%s\t%s\n",
 			doc.ID,
 			doc.DisplayName,
 			doc.Status,
-			doc.MimeType,
+			tags,
 			doc.ImportedAt.Local().Format("2006-01-02 15:04"),
 		)
 	}
 
 	return writer.Flush()
-}
-
-func printTreeList(entries []db.DocumentListEntry) {
-	printedFolders := map[string]bool{}
-
-	for _, entry := range entries {
-		printFolderPath(entry.FolderPath, printedFolders)
-
-		depth := 0
-		if entry.FolderPath != "" {
-			depth = len(strings.Split(entry.FolderPath, "/"))
-		}
-
-		doc := entry.Document
-		fmt.Printf(
-			"%s%d  %s  %s  %s\n",
-			strings.Repeat("  ", depth),
-			doc.ID,
-			doc.DisplayName,
-			doc.Status,
-			doc.ImportedAt.Local().Format("2006-01-02 15:04"),
-		)
-	}
-}
-
-func printFolderPath(path string, printed map[string]bool) {
-	if path == "" {
-		return
-	}
-
-	parts := strings.Split(path, "/")
-	for i := range parts {
-		current := strings.Join(parts[:i+1], "/")
-		if printed[current] {
-			continue
-		}
-
-		fmt.Printf("%s%s/\n", strings.Repeat("  ", i), parts[i])
-		printed[current] = true
-	}
 }
 
 func printFlatDocuments(docs []document.Document) error {

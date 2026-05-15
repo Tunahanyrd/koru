@@ -69,8 +69,6 @@ Usage:
   koru ocr [flags] <pdf>
 
 List flags:
-  --flat
-        Show documents as a table instead of a folder tree
   --trash
         List only trashed documents
   --all

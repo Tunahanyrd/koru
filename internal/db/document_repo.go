@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"koru/internal/apperrors"
@@ -23,8 +22,8 @@ type DocumentRepository struct {
 }
 
 type DocumentListEntry struct {
-	Document   document.Document
-	FolderPath string
+	Document document.Document
+	Tags     string
 }
 
 var _ document.Repository = (*DocumentRepository)(nil)
@@ -39,7 +38,7 @@ func NewDocumentRepository(db *sql.DB) *DocumentRepository {
 	return &DocumentRepository{db: db}
 }
 
-func (r *DocumentRepository) SaveImport(ctx context.Context, doc document.Document, storedBlob blob.StoreResult) (document.Document, error) {
+func (r *DocumentRepository) SaveImport(ctx context.Context, doc document.Document, storedBlob blob.StoreResult, tagIDs []int64) (document.Document, error) {
 	if err := r.validate(); err != nil {
 		return document.Document{}, err
 	}
@@ -76,14 +75,13 @@ func (r *DocumentRepository) SaveImport(ctx context.Context, doc document.Docume
 	if doc.ImportedAt.IsZero() {
 		doc.ImportedAt = doc.CreatedAt
 	}
-	displayName, err := r.nextAvailableDisplayName(ctx, tx, doc.FolderID, doc.DisplayName)
+	displayName, err := r.nextAvailableDisplayName(ctx, tx, doc.DisplayName)
 	if err != nil {
 		return document.Document{}, err
 	}
 	doc.DisplayName = displayName
 	if err := tx.QueryRowContext(ctx, insertDocumentSQL,
 		doc.BlobID,
-		doc.FolderID,
 		doc.Title,
 		doc.OriginalFilename,
 		doc.DisplayName,
@@ -95,6 +93,12 @@ func (r *DocumentRepository) SaveImport(ctx context.Context, doc document.Docume
 		formatDBTime(doc.ImportedAt),
 	).Scan(&doc.ID); err != nil {
 		return document.Document{}, fmt.Errorf("insert document: %w", err)
+	}
+
+	for _, tagID := range tagIDs {
+		if _, err := tx.ExecContext(ctx, insertDocumentTagSQL, doc.ID, tagID); err != nil {
+			return document.Document{}, fmt.Errorf("insert document tag %d: %w", tagID, err)
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -154,7 +158,7 @@ func (r *DocumentRepository) BulkGet(ctx context.Context, documentIDs []int64) (
 		return nil, nil
 	}
 
-	placeholders := strings.TrimRight(strings.Repeat("?,", len(documentIDs)), ",")
+	placeholders := buildPlaceholders(len(documentIDs))
 
 	query := `
 	SELECT ` + selectDocumentColumnsSQL + `
@@ -212,7 +216,6 @@ func scanDocumentWithExtra(row scanner, doc *document.Document, extra ...any) er
 		append([]any{
 			&doc.ID,
 			&doc.BlobID,
-			&doc.FolderID,
 			&doc.Title,
 			&doc.OriginalFilename,
 			&doc.DisplayName,
@@ -274,8 +277,8 @@ func (r *DocumentRepository) List(ctx context.Context, filter document.ListFilte
 		rows *sql.Rows
 		err  error
 	)
-	if filter.FolderID != nil {
-		rows, err = r.db.QueryContext(ctx, listDocumentsByFolderSQL, *filter.FolderID, filter.IncludeDeleted, limit, offset)
+	if filter.TagID != nil {
+		rows, err = r.db.QueryContext(ctx, listDocumentsByTagSQL, *filter.TagID, filter.IncludeDeleted, limit, offset)
 	} else {
 		rows, err = r.db.QueryContext(ctx, listDocumentsSQL, filter.IncludeDeleted, limit, offset)
 	}
@@ -299,7 +302,7 @@ func (r *DocumentRepository) List(ctx context.Context, filter document.ListFilte
 	return docs, nil
 }
 
-func (r *DocumentRepository) ListWithFolderPaths(ctx context.Context, filter document.ListFilter) ([]DocumentListEntry, error) {
+func (r *DocumentRepository) ListWithTags(ctx context.Context, filter document.ListFilter) ([]DocumentListEntry, error) {
 	if err := r.validate(); err != nil {
 		return nil, err
 	}
@@ -310,7 +313,7 @@ func (r *DocumentRepository) ListWithFolderPaths(ctx context.Context, filter doc
 		offset = 0
 	}
 
-	rows, err := r.db.QueryContext(ctx, listDocumentsWithFolderPathsSQL, filter.IncludeDeleted, limit, offset)
+	rows, err := r.db.QueryContext(ctx, listDocumentsWithTagsSQL, filter.IncludeDeleted, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -319,18 +322,17 @@ func (r *DocumentRepository) ListWithFolderPaths(ctx context.Context, filter doc
 	var entries []DocumentListEntry
 	for rows.Next() {
 		var (
-			doc        document.Document
-			folderPath sql.NullString
+			doc      document.Document
+			tagNames string
 		)
-		if err := scanDocumentWithExtra(rows, &doc, &folderPath); err != nil {
+		if err := scanDocumentWithExtra(rows, &doc, &tagNames); err != nil {
 			return nil, err
 		}
 
-		entry := DocumentListEntry{Document: doc}
-		if folderPath.Valid {
-			entry.FolderPath = folderPath.String
-		}
-		entries = append(entries, entry)
+		entries = append(entries, DocumentListEntry{
+			Document: doc,
+			Tags:     tagNames,
+		})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -445,13 +447,12 @@ func parseDBTime(value string) (time.Time, error) {
 func (r *DocumentRepository) nextAvailableDisplayName(
 	ctx context.Context,
 	tx *sql.Tx,
-	folderID *int64,
 	wanted string,
 ) (string, error) {
 	for i := 0; ; i++ {
 		candidate := document.DisplayNameCandidate(wanted, i)
 
-		exists, err := r.displayNameExists(ctx, tx, folderID, candidate)
+		exists, err := r.displayNameExists(ctx, tx, candidate)
 		if err != nil {
 			return "", err
 		}
@@ -463,31 +464,31 @@ func (r *DocumentRepository) nextAvailableDisplayName(
 func (r *DocumentRepository) displayNameExists(
 	ctx context.Context,
 	tx *sql.Tx,
-	folderID *int64,
 	displayName string,
 ) (bool, error) {
 	var exists bool
 
-	if folderID == nil {
-		err := tx.QueryRowContext(ctx, `
-			SELECT EXISTS(
-				SELECT 1 FROM documents
-				WHERE folder_id IS NULL
-				  AND display_name = ?
-				  AND deleted_at IS NULL
-			);
-		`, displayName).Scan(&exists)
-		return exists, err
-	}
-
 	err := tx.QueryRowContext(ctx, `
 		SELECT EXISTS(
 			SELECT 1 FROM documents
-			WHERE folder_id = ?
-			  AND display_name = ?
+			WHERE display_name = ?
 			  AND deleted_at IS NULL
 		);
-	`, *folderID, displayName).Scan(&exists)
+	`, displayName).Scan(&exists)
 
 	return exists, err
+}
+
+func buildPlaceholders(n int) string {
+	if n <= 0 {
+		return ""
+	}
+	b := make([]byte, 0, n*2-1)
+	for i := 0; i < n; i++ {
+		if i > 0 {
+			b = append(b, ',')
+		}
+		b = append(b, '?')
+	}
+	return string(b)
 }

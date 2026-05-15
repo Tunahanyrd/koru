@@ -15,18 +15,9 @@ CREATE TABLE IF NOT EXISTS blobs (
     created_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS folders (
-    id INTEGER PRIMARY KEY,
-    parent_id INTEGER REFERENCES folders(id),
-    name TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS documents (
     id INTEGER PRIMARY KEY,
     blob_id INTEGER NOT NULL REFERENCES blobs(id),
-    folder_id INTEGER REFERENCES folders(id),
     title TEXT NOT NULL,
     original_filename TEXT NOT NULL,
     display_name TEXT NOT NULL,
@@ -77,36 +68,22 @@ CREATE TABLE IF NOT EXISTS jobs (
 
 -- document_fts is a derived search document.
 -- Its hidden rowid must always be equal to documents.id.
--- It is not declared with content='documents' because tags, folder_path, and
+-- It is not declared with content='documents' because tags and
 -- OCR text are assembled from multiple tables and derived blobs.
 CREATE VIRTUAL TABLE IF NOT EXISTS document_fts USING fts5(
     title,
     original_filename,
     display_name,
     tags,
-    folder_path,
     text_content
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_folders_root_name
-    ON folders(name)
-    WHERE parent_id IS NULL;
-
-CREATE UNIQUE INDEX IF NOT EXISTS idx_folders_parent_name
-    ON folders(parent_id, name)
-    WHERE parent_id IS NOT NULL;
-
 CREATE INDEX IF NOT EXISTS idx_documents_blob_id ON documents(blob_id);
-CREATE INDEX IF NOT EXISTS idx_documents_folder_id ON documents(folder_id);
 CREATE INDEX IF NOT EXISTS idx_documents_status ON documents(status);
 CREATE INDEX IF NOT EXISTS idx_jobs_status_kind ON jobs(status, kind);
 CREATE INDEX IF NOT EXISTS idx_derived_blobs_document_id ON derived_blobs(document_id);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_root_display_name
+CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_display_name
     ON documents(display_name)
-    WHERE folder_id IS NULL AND deleted_at IS NULL;
-
-CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_folder_display_name
-    ON documents(folder_id, display_name)
-    WHERE folder_id IS NOT NULL AND deleted_at IS NULL;
+    WHERE deleted_at IS NULL;
 
 `

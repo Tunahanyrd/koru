@@ -28,7 +28,6 @@ RETURNING id;
 const insertDocumentSQL = `
 INSERT INTO documents (
 	blob_id,
-	folder_id,
 	title,
 	original_filename,
 	display_name,
@@ -38,14 +37,17 @@ INSERT INTO documents (
 	created_at,
 	updated_at,
 	imported_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
+`
+
+const insertDocumentTagSQL = `
+INSERT INTO document_tags (document_id, tag_id) VALUES (?, ?);
 `
 
 const selectDocumentColumnsSQL = `
 id,
 blob_id,
-folder_id,
 title,
 original_filename,
 display_name,
@@ -58,22 +60,6 @@ imported_at,
 deleted_at
 `
 
-const selectDocumentQualifiedColumnsSQL = `
-documents.id,
-documents.blob_id,
-documents.folder_id,
-documents.title,
-documents.original_filename,
-documents.display_name,
-documents.extension,
-documents.mime_type,
-documents.status,
-documents.created_at,
-documents.updated_at,
-documents.imported_at,
-documents.deleted_at
-`
-
 const selectDocumentByIDSQL = `
 SELECT ` + selectDocumentColumnsSQL + `
 FROM documents
@@ -84,7 +70,6 @@ const selectDocumentWithStoredObjectSQL = `
 SELECT
 d.id,
 d.blob_id,
-d.folder_id,
 d.title,
 d.original_filename,
 d.display_name,
@@ -122,34 +107,41 @@ ORDER BY imported_at DESC, id DESC
 LIMIT ? OFFSET ?;
 `
 
-const listDocumentsByFolderSQL = `
+const listDocumentsByTagSQL = `
 SELECT ` + selectDocumentColumnsSQL + `
-FROM documents
-WHERE folder_id = ?
-	AND (? OR deleted_at IS NULL)
-ORDER BY imported_at DESC, id DESC
+FROM documents d
+JOIN document_tags dt ON dt.document_id = d.id
+WHERE dt.tag_id = ?
+	AND (? OR d.deleted_at IS NULL)
+ORDER BY d.imported_at DESC, d.id DESC
 LIMIT ? OFFSET ?;
 `
 
-const listDocumentsWithFolderPathsSQL = `
-WITH RECURSIVE folder_tree(id, parent_id, path) AS (
-	SELECT id, parent_id, name
-	FROM folders
-	WHERE parent_id IS NULL
-
-	UNION ALL
-
-	SELECT f.id, f.parent_id, folder_tree.path || '/' || f.name
-	FROM folders f
-	JOIN folder_tree ON f.parent_id = folder_tree.id
-)
+const listDocumentsWithTagsSQL = `
 SELECT
-` + selectDocumentQualifiedColumnsSQL + `,
-folder_tree.path
-FROM documents
-LEFT JOIN folder_tree ON folder_tree.id = documents.folder_id
-WHERE (? OR documents.deleted_at IS NULL)
-ORDER BY documents.imported_at DESC, documents.id DESC
+	d.id,
+	d.blob_id,
+	d.title,
+	d.original_filename,
+	d.display_name,
+	d.extension,
+	d.mime_type,
+	d.status,
+	d.created_at,
+	d.updated_at,
+	d.imported_at,
+	d.deleted_at,
+	COALESCE(
+		(SELECT GROUP_CONCAT(t2.name, ', ') FROM (
+			SELECT t.name FROM document_tags dt2
+			JOIN tags t ON t.id = dt2.tag_id
+			WHERE dt2.document_id = d.id
+			ORDER BY t.name
+		) t2),
+	'') AS tag_names
+FROM documents d
+WHERE (? OR d.deleted_at IS NULL)
+ORDER BY d.imported_at DESC, d.id DESC
 LIMIT ? OFFSET ?;
 `
 

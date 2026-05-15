@@ -47,7 +47,6 @@ func (s *SQLiteIndex) Index(ctx context.Context, doc IndexedDocument) error {
 		doc.OriginalFilename,
 		doc.DisplayName,
 		doc.Tags,
-		doc.FolderPath,
 		doc.TextContent,
 	); err != nil {
 		return err

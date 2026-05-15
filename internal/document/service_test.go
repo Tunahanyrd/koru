@@ -126,7 +126,7 @@ type exportTestRepository struct {
 	obj blob.StoredObject
 }
 
-func (r *exportTestRepository) SaveImport(context.Context, Document, blob.StoreResult) (Document, error) {
+func (r *exportTestRepository) SaveImport(context.Context, Document, blob.StoreResult, []int64) (Document, error) {
 	return Document{}, errors.New("not implemented")
 }
 

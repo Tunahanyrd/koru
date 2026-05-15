@@ -14,7 +14,6 @@ type IndexedDocument struct {
 	OriginalFilename string
 	DisplayName      string
 	Tags             string
-	FolderPath       string
 	TextContent      string
 }
 

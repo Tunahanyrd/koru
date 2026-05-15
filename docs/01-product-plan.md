@@ -60,7 +60,6 @@ The first desktop build should expose:
 
 - drag-and-drop import
 - document list
-- folder tree
 - tags
 - search box
 - preview/OCR status

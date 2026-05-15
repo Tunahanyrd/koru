@@ -64,7 +64,6 @@ func TestSQLiteIndexRoundTrip(t *testing.T) {
 		OriginalFilename: "rapor.pdf",
 		DisplayName:      "Rapor",
 		Tags:             "fizik deney",
-		FolderPath:       "okul/lab",
 		TextContent:      "rezonans devre lc",
 	}
 

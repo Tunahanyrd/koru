@@ -9,7 +9,7 @@ import (
 
 type ImportRequest struct {
 	Path             string
-	FolderID         *int64
+	TagIDs           []int64
 	Title            string
 	DisplayName      string
 	Compression      blob.Compression
