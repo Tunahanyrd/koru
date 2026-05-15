@@ -25,6 +25,11 @@ func runImport(args []string) error {
 		return errors.New("usage: koru import [flags] <path>")
 	}
 
+	compressionMode, err := parseCompressionFlag(*compression)
+	if err != nil {
+		return err
+	}
+
 	ctx := context.Background()
 	database, err := db.Open(ctx, db.Config{
 		DataDir: *dataDir,
@@ -42,7 +47,7 @@ func runImport(args []string) error {
 
 	result, err := service.Import(ctx, document.ImportRequest{
 		Path:             flags.Arg(0),
-		Compression:      blob.Compression(*compression),
+		Compression:      compressionMode,
 		CompressionLevel: *level,
 		Encryption:       blob.EncryptionNone,
 	})
@@ -53,4 +58,17 @@ func runImport(args []string) error {
 	fmt.Printf("imported document %d\n", result.Document.ID)
 	fmt.Printf("blob %s\n", result.Blob.SourceSHA256)
 	return nil
+}
+
+func parseCompressionFlag(value string) (blob.Compression, error) {
+	switch blob.Compression(value) {
+	case blob.CompressionAuto, blob.CompressionNone, blob.CompressionZstd:
+		return blob.Compression(value), nil
+	default:
+		if value == "level" {
+			return "", fmt.Errorf("invalid compression %q: did you mean --compression-level?", value)
+		}
+
+		return "", fmt.Errorf("invalid compression %q: expected auto, none, or zstd", value)
+	}
 }
