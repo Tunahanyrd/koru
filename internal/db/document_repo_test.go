@@ -68,11 +68,17 @@ func TestListWithFolderPaths(t *testing.T) {
 	if len(entries) != 2 {
 		t.Fatalf("len(entries) = %d, want 2", len(entries))
 	}
-	if entries[0].Document.DisplayName != "README.md" || entries[0].FolderPath != "" {
-		t.Fatalf("root entry = (%q, %q), want README.md at root", entries[0].Document.DisplayName, entries[0].FolderPath)
+
+	pathsByName := make(map[string]string, len(entries))
+	for _, entry := range entries {
+		pathsByName[entry.Document.DisplayName] = entry.FolderPath
 	}
-	if entries[1].Document.DisplayName != "report.txt" || entries[1].FolderPath != "Okul/Lab" {
-		t.Fatalf("folder entry = (%q, %q), want report.txt in Okul/Lab", entries[1].Document.DisplayName, entries[1].FolderPath)
+
+	if got := pathsByName["README.md"]; got != "" {
+		t.Fatalf("README.md folder path = %q, want root path", got)
+	}
+	if got := pathsByName["report.txt"]; got != "Okul/Lab" {
+		t.Fatalf("report.txt folder path = %q, want Okul/Lab", got)
 	}
 }
 

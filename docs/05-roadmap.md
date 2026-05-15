@@ -44,6 +44,8 @@ Later search polish:
 
 Compression works, but policy is still caller-driven.
 
+Done:
+
 - Make compression MIME-aware
 - Compress text-like inputs by default
 - Skip already-compressed formats by default
