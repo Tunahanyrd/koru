@@ -23,7 +23,7 @@ func TestExportRefusesExistingDestinationWithoutOverwrite(t *testing.T) {
 	}
 
 	err := service.Export(ctx, doc.ID, outDir, false)
-	if !errors.Is(err, ErrExportDestinationExists) {
+	if !errors.Is(err, apperrors.ErrExportDestinationExists) {
 		t.Fatalf("Export error = %v, want ErrExportDestinationExists", err)
 	}
 
@@ -143,5 +143,9 @@ func (r *exportTestRepository) List(context.Context, ListFilter) ([]Document, er
 }
 
 func (r *exportTestRepository) SoftDelete(context.Context, int64) error {
+	return errors.New("not implemented")
+}
+
+func (r *exportTestRepository) Restore(ctx context.Context, id int64) error {
 	return errors.New("not implemented")
 }

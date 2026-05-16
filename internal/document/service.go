@@ -18,13 +18,6 @@ import (
 	"github.com/gabriel-vasile/mimetype"
 )
 
-var (
-	ErrMissingBlobStorage      = errors.New("document blob storage is nil")
-	ErrMissingRepository       = errors.New("document repository is nil")
-	ErrMissingPath             = errors.New("document path is empty")
-	ErrExportDestinationExists = errors.New("export destination exists")
-)
-
 type Service struct {
 	storage     *blob.Storage
 	repository  Repository
@@ -46,7 +39,7 @@ func (s *Service) Import(ctx context.Context, req ImportRequest) (ImportResult, 
 		return ImportResult{}, err
 	}
 	if strings.TrimSpace(req.Path) == "" {
-		return ImportResult{}, ErrMissingPath
+		return ImportResult{}, apperrors.ErrMissingPath
 	}
 
 	file, err := os.Open(req.Path)
@@ -169,7 +162,7 @@ func (s *Service) Export(ctx context.Context, documentID int64, outDir string, o
 	}
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
-			return fmt.Errorf("%w: %s (use --overwrite to replace it)", ErrExportDestinationExists, outPath)
+			return fmt.Errorf("%w: %s (use --overwrite to replace it)", apperrors.ErrExportDestinationExists, outPath)
 		}
 		return fmt.Errorf("open export destination %s: %w", outPath, err)
 	}
@@ -194,10 +187,10 @@ func (s *Service) Export(ctx context.Context, documentID int64, outDir string, o
 
 func (s *Service) validate() error {
 	if s == nil || s.storage == nil {
-		return ErrMissingBlobStorage
+		return apperrors.ErrMissingBlobStorage
 	}
 	if s.repository == nil {
-		return ErrMissingRepository
+		return apperrors.ErrMissingRepository
 	}
 	return nil
 }

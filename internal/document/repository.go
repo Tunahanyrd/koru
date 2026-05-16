@@ -19,4 +19,22 @@ type Repository interface {
 	GetWithStoredObject(ctx context.Context, documentID int64) (Document, blob.StoredObject, error)
 	List(ctx context.Context, filter ListFilter) ([]Document, error)
 	SoftDelete(ctx context.Context, id int64) error
+	Restore(ctx context.Context, id int64) error
+}
+
+type TagRepository interface {
+	// Tags
+	CreateTag(ctx context.Context, name string) (Tag, error)
+	GetTagByName(ctx context.Context, name string) (Tag, error)
+	GetOrCreateTag(ctx context.Context, name string) (Tag, error)
+	ListTags(ctx context.Context) ([]Tag, error)
+
+	// Document tags
+	AddDocumentTag(ctx context.Context, documentID int64, tagName string) error
+	RemoveDocumentTag(ctx context.Context, documentID int64, tagName string) error
+	ListDocumentTags(ctx context.Context, documentID int64) ([]Tag, error)
+}
+
+type DocumentReader interface {
+	Get(ctx context.Context, documentID int64) (Document, error)
 }
