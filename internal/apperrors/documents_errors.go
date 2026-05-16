@@ -12,4 +12,5 @@ var (
 var (
 	ErrMissingTagName    = errors.New("tag name is empty")
 	ErrInvalidDocumentID = errors.New("document id is invalid")
+	ErrDocumentNotFound  = errors.New("document not found")
 )
