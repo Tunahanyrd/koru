@@ -103,7 +103,7 @@ koru serve
 Useful flags:
 
 ```text
-koru list -flat
+koru list
 koru search -limit 20 <query>
 koru export <document-id> [out-dir] --overwrite
 ```

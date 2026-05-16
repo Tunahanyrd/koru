@@ -129,9 +129,9 @@ func (r *DocumentRepository) List(ctx context.Context, filter document.ListFilte
 		err  error
 	)
 	if filter.TagID != nil {
-		rows, err = r.db.QueryContext(ctx, listDocumentsByTagSQL, *filter.TagID, filter.IncludeDeleted, limit, offset)
+		rows, err = r.db.QueryContext(ctx, listDocumentsByTagSQL, *filter.TagID, filter.OnlyDeleted, filter.IncludeDeleted, limit, offset)
 	} else {
-		rows, err = r.db.QueryContext(ctx, listDocumentsSQL, filter.IncludeDeleted, limit, offset)
+		rows, err = r.db.QueryContext(ctx, listDocumentsSQL, filter.OnlyDeleted, filter.IncludeDeleted, limit, offset)
 	}
 	if err != nil {
 		return nil, err
@@ -164,7 +164,7 @@ func (r *DocumentRepository) ListWithTags(ctx context.Context, filter document.L
 		offset = 0
 	}
 
-	rows, err := r.db.QueryContext(ctx, listDocumentsWithTagsSQL, filter.IncludeDeleted, limit, offset)
+	rows, err := r.db.QueryContext(ctx, listDocumentsWithTagsSQL, filter.OnlyDeleted, filter.IncludeDeleted, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -190,38 +190,6 @@ func (r *DocumentRepository) ListWithTags(ctx context.Context, filter document.L
 	}
 
 	return entries, nil
-}
-
-func (r *DocumentRepository) ListTrash(ctx context.Context, filter document.ListFilter) ([]document.Document, error) {
-	if err := r.validate(); err != nil {
-		return nil, err
-	}
-
-	limit := normalizeDocumentListLimit(filter.Limit)
-	offset := filter.Offset
-	if offset < 0 {
-		offset = 0
-	}
-
-	rows, err := r.db.QueryContext(ctx, listTrashDocumentsSQL, limit, offset)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var docs []document.Document
-	for rows.Next() {
-		doc, err := scanDocument(rows)
-		if err != nil {
-			return nil, err
-		}
-		docs = append(docs, doc)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return docs, nil
 }
 
 func normalizeDocumentListLimit(limit int) int {

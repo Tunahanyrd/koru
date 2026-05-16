@@ -23,7 +23,7 @@ Done:
 - Export overwrite protection with explicit `--overwrite`
 - Export verification for both `stored_sha256` and `source_sha256`
 - Unix-style CLI flag handling after positional args
-- `koru list` with folder-tree output and `-flat` table mode
+- `koru list` with folder-tree output
 - SQLite FTS5 index package
 - PDF/Tesseract OCR package
 - Focused repository tests for duplicate names
@@ -31,7 +31,7 @@ Done:
 - Clearer user-facing export errors
 - README command list and examples for `list` and `--overwrite`
 - `koru search` added with `--limit`
-- Search results print in the same style as `koru list --flat`
+- Search results print in the same style as `koru list`
 - Plain text-like file contents are indexed during import
 Later search polish:
 

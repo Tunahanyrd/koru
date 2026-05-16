@@ -11,6 +11,7 @@ type ListFilter struct {
 	Limit          int
 	Offset         int
 	IncludeDeleted bool
+	OnlyDeleted    bool
 }
 
 type Repository interface {

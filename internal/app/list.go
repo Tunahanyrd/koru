@@ -39,20 +39,21 @@ func runList(args []string) error {
 	repo := db.NewDocumentRepository(database)
 
 	if *trashedOnly {
-		docs, err := repo.ListTrash(ctx, document.ListFilter{
-			Limit:  *limit,
-			Offset: *offset,
+		entries, err := repo.ListWithTags(ctx, document.ListFilter{
+			Limit:       *limit,
+			Offset:      *offset,
+			OnlyDeleted: true,
 		})
 		if err != nil {
 			return err
 		}
 
-		if len(docs) == 0 {
+		if len(entries) == 0 {
 			fmt.Println("no documents")
 			return nil
 		}
 
-		return printFlatDocuments(docs)
+		return printDocumentList(entries)
 	}
 
 	filter := document.ListFilter{
@@ -96,37 +97,4 @@ func printDocumentList(entries []db.DocumentListEntry) error {
 	}
 
 	return writer.Flush()
-}
-
-func printFlatDocuments(docs []document.Document) error {
-	writer := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(writer, "ID\tNAME\tSTATUS\tMIME\tIMPORTED")
-
-	for _, doc := range docs {
-		fmt.Fprintf(
-			writer,
-			"%d\t%s\t%s\t%s\t%s\n",
-			doc.ID,
-			doc.DisplayName,
-			doc.Status,
-			doc.MimeType,
-			doc.ImportedAt.Local().Format("2006-01-02 15:04"),
-		)
-	}
-
-	return writer.Flush()
-}
-
-func printTrashList(docs []document.Document) {
-	fmt.Println("Trash/")
-
-	for _, doc := range docs {
-		fmt.Printf(
-			"  %d  %s  %s  %s\n",
-			doc.ID,
-			doc.DisplayName,
-			doc.Status,
-			doc.ImportedAt.Local().Format("2006-01-02 15:04"),
-		)
-	}
 }

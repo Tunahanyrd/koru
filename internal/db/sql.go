@@ -90,18 +90,10 @@ AND d.deleted_at IS NULL;
 `
 
 // LIST
-const listTrashDocumentsSQL = `
-SELECT ` + selectDocumentColumnsSQL + `
-FROM documents
-WHERE deleted_at IS NOT NULL
-ORDER BY imported_at DESC, id DESC
-LIMIT ? OFFSET ?;
-`
-
 const listDocumentsSQL = `
 SELECT ` + selectDocumentColumnsSQL + `
 FROM documents
-WHERE (? OR deleted_at IS NULL)
+WHERE (CASE WHEN ? THEN deleted_at IS NOT NULL ELSE (? OR deleted_at IS NULL) END)
 ORDER BY imported_at DESC, id DESC
 LIMIT ? OFFSET ?;
 `
@@ -111,7 +103,7 @@ SELECT ` + selectDocumentColumnsSQL + `
 FROM documents d
 JOIN document_tags dt ON dt.document_id = d.id
 WHERE dt.tag_id = ?
-	AND (? OR d.deleted_at IS NULL)
+	AND (CASE WHEN ? THEN d.deleted_at IS NOT NULL ELSE (? OR d.deleted_at IS NULL) END)
 ORDER BY d.imported_at DESC, d.id DESC
 LIMIT ? OFFSET ?;
 `
@@ -139,7 +131,7 @@ SELECT
 		) t2),
 	'') AS tag_names
 FROM documents d
-WHERE (? OR d.deleted_at IS NULL)
+WHERE (CASE WHEN ? THEN d.deleted_at IS NOT NULL ELSE (? OR d.deleted_at IS NULL) END)
 ORDER BY d.imported_at DESC, d.id DESC
 LIMIT ? OFFSET ?;
 `
