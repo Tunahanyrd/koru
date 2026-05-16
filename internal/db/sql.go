@@ -41,10 +41,7 @@ INSERT INTO documents (
 RETURNING id;
 `
 
-const insertDocumentTagSQL = `
-INSERT INTO document_tags (document_id, tag_id) VALUES (?, ?);
-`
-
+// SELECT
 const selectDocumentColumnsSQL = `
 id,
 blob_id,
@@ -91,6 +88,8 @@ JOIN blobs b ON b.id = d.blob_id
 WHERE d.id = ?
 AND d.deleted_at IS NULL;
 `
+
+// LIST
 const listTrashDocumentsSQL = `
 SELECT ` + selectDocumentColumnsSQL + `
 FROM documents
@@ -145,6 +144,7 @@ ORDER BY d.imported_at DESC, d.id DESC
 LIMIT ? OFFSET ?;
 `
 
+// DELETE/RESTORE
 const softDeleteDocumentSQL = `
 UPDATE documents
 SET deleted_at = ?, updated_at = ?
@@ -155,4 +155,41 @@ const restoreDocumentSQL = `
 UPDATE documents
 SET deleted_at = NULL, updated_at = ?
 WHERE id = ? AND deleted_at IS NOT NULL;
+`
+
+// TAGS
+const insertTagSQL = `
+INSERT INTO tags (name, created_at)
+VALUES (?, ?)
+RETURNING id, name, created_at;
+`
+
+const selectTagByNameSQL = `
+SELECT id, name, created_at
+FROM tags
+WHERE name = ?;
+`
+
+const listTagsSQL = `
+SELECT id, name, created_at
+FROM tags
+ORDER BY name ASC;
+`
+
+const insertDocumentTagSQL = `
+INSERT OR IGNORE INTO document_tags (document_id, tag_id)
+VALUES (?, ?);
+`
+
+const deleteDocumentTagSQL = `
+DELETE FROM document_tags
+WHERE document_id = ? AND tag_id = ?;
+`
+
+const listDocumentTagsSQL = `
+SELECT t.id, t.name, t.created_at
+FROM tags t
+JOIN document_tags dt ON dt.tag_id = t.id
+WHERE dt.document_id = ?
+ORDER BY t.name ASC;
 `
