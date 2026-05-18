@@ -38,7 +38,7 @@ Current implemented pipeline:
 ```text
 source reader
 -> tee source_sha256
--> optional zstd encoder
+-> optional zstd encoder chosen by compression policy
 -> temp file + tee stored_sha256
 -> fsync + close
 -> atomic rename
@@ -46,6 +46,7 @@ source reader
 
 Supported storage compression modes:
 
+- `auto`
 - `none`
 - `zstd`
 
@@ -61,23 +62,20 @@ stored file
 -> optional zstd decoder
 -> destination writer
 -> stored hash check
+-> source hash check
 ```
 
-This verifies that the stored blob file has not changed unexpectedly.
-
-Current gap: export does not yet recompute `source_sha256` over the restored
-original bytes. It can be added with another hash writer during extraction.
+This verifies that the stored blob file has not changed unexpectedly and that
+the restored original bytes still match the source hash recorded at import time.
 
 ## Compression Policy
 
-The app currently compresses when the caller asks for `zstd`; CLI import defaults
-to `zstd`.
+CLI import defaults to `auto`.
 
-Planned policy:
+Current policy:
 
 - compress text-like files by default
 - skip already-compressed formats by default
-- if compression grows the data, store the original bytes as `none`
 
 Likely compressible:
 

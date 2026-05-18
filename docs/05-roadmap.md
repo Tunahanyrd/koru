@@ -59,6 +59,7 @@ Done:
 - Add `koru restore <document-id>`
 - Add `koru list --trash`
 - Keep restore returning documents to their original folder/state
+- Tag schema and domain service groundwork
 
 Canceled:
 
@@ -102,6 +103,13 @@ Initial direction:
 - koru tag list <document-id>
 - koru list --tag <tag>
 - fill search index tags
+
+Current status:
+
+- Tag tables exist.
+- Tag service exists.
+- List repository can return tags.
+- CLI tag commands are still not wired.
 
 ## v0.3: Derived Data And Jobs
 

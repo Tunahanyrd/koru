@@ -6,6 +6,11 @@ It keeps original document bytes in a filesystem-backed blob store and keeps
 metadata in SQLite. The first goal is reliability: import a file, store it once,
 find it again, and export it back without depending on a cloud service.
 
+The current product direction is a tag-driven, searchable document archive
+rather than a folder-heavy file manager. The CLI is the working surface today;
+desktop UI, OCR jobs, health checks, and backup workflows are planned on top of
+the same local storage core.
+
 ## Current Status
 
 Koru is currently at `v0.1`: the local storage core works.
@@ -17,25 +22,27 @@ The core loop is implemented:
 - `koru search <query>` searches indexed document metadata and text-like file
   contents.
 - `koru export <document-id> [out-dir]` restores a document.
+- `koru delete <document-id>` soft-deletes a document.
+- `koru restore <document-id>` restores a soft-deleted document.
 - Blobs are content-addressed by SHA-256 of the original bytes.
 - Stored blob bytes are hashed separately.
 - Export verifies both stored bytes and restored original bytes.
 - Export refuses to overwrite existing files unless `--overwrite` is passed.
-- Zstd compression is supported.
+- Automatic MIME-aware compression is supported, with explicit `none` and
+  `zstd` modes available.
 - Duplicate imports share one physical blob but create separate document records.
 - Duplicate display names become `name.ext`, `name (1).ext`, `name (2).ext`.
 - Plain text-like files are indexed during import.
 - SQLite FTS5 backs document search.
 - PDF/text/image OCR extraction code exists, with PDFium and Tesseract support.
+- Tag domain and database support exists, but tag CLI commands are not wired yet.
 
 Some pieces are intentionally still early:
 
-- `doctor`, `backup`, `serve`, job processing, tags/folders UI, thumbnails, and
-  desktop UI are not wired yet.
+- `doctor`, `backup`, `serve`, job processing, tag CLI commands, boards,
+  thumbnails, and desktop UI are not wired yet.
 - OCR code exists, but OCR jobs are not wired into the default import flow yet.
 - Encryption is modeled in metadata but not implemented.
-- Compression is currently chosen by the caller; mime-aware compression policy
-  is still planned.
 
 ## Quick Start
 
@@ -48,6 +55,9 @@ go build -o ./bin/koru ./cmd/koru
 ./bin/koru search -limit 10 reliability
 ./bin/koru export 1 ./out
 ./bin/koru export 1 ./out --overwrite
+./bin/koru delete 1
+./bin/koru list --trash
+./bin/koru restore 1
 ./bin/koru ocr -lang tur+eng -max-pages 1 ./scan.pdf
 ```
 
@@ -67,6 +77,7 @@ koru import -data-dir ~/.local/share/koru ./contract.pdf
 koru list -data-dir ~/.local/share/koru
 koru search -data-dir ~/.local/share/koru contract
 koru export -data-dir ~/.local/share/koru 1 ./out
+koru delete -data-dir ~/.local/share/koru 1
 ```
 
 ## Commands
@@ -76,6 +87,8 @@ koru import [flags] <path>
 koru list [flags]
 koru search [flags] <query>
 koru export [flags] <document-id> [out-dir]
+koru delete [flags] <document-id>
+koru restore [flags] <document-id>
 koru ocr [flags] <pdf>
 koru doctor
 koru backup <path>
@@ -89,6 +102,8 @@ koru import
 koru list
 koru search
 koru export
+koru delete
+koru restore
 koru ocr
 ```
 
@@ -103,9 +118,13 @@ koru serve
 Useful flags:
 
 ```text
-koru list
+koru import --compression auto|none|zstd --compression-level 3 <path>
+koru list --limit 50 --offset 0
+koru list --trash
+koru list --all
 koru search -limit 20 <query>
 koru export <document-id> [out-dir] --overwrite
+koru ocr --lang tur+eng --max-pages 1 --otsu <pdf>
 ```
 
 ## Search
@@ -128,6 +147,21 @@ koru search "README (1)"
 ```
 
 Empty searches and no-result searches exit successfully.
+
+## Trash
+
+Delete is currently a soft delete.
+
+```bash
+koru delete 12
+koru list --trash
+koru restore 12
+koru list --all
+```
+
+Soft-deleted documents are hidden from the default list. The blob file is not
+physically removed by delete, because duplicate document records can share one
+physical blob. A later doctor/cleanup workflow should handle safe pruning.
 
 ## Design Shape
 
@@ -194,7 +228,6 @@ internal/job/       background job model
 internal/search/    SQLite FTS5 index
 internal/ocr/       PDFium/Tesseract OCR pipeline
 docs/               product and technical design notes
-web/                future desktop UI bundle
 ```
 
 ## Development

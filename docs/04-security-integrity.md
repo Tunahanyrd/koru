@@ -12,11 +12,12 @@ Implemented:
 - verify `stored_sha256` while extracting
 - store blob and document metadata in SQLite
 - use temp files and atomic rename for blob writes
+- verify `source_sha256` over restored bytes during export
+- refuse export overwrite unless requested
 
 Not implemented yet:
 
 - `koru doctor`
-- source hash verification during export
 - automatic orphan blob cleanup
 - derived blob repair
 - encryption

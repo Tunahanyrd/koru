@@ -10,13 +10,13 @@ internal/app
   CLI command wiring
 
 internal/document
-  import/export use cases and document domain types
+  import/export, soft delete/restore, tags, and document domain types
 
 internal/blob
   filesystem blob storage, zstd compression, extraction, hash checks
 
 internal/db
-  SQLite open/init, schema, document repository
+  SQLite open/init, schema, document and tag repositories
 
 internal/search
   SQLite FTS5 index boundary
@@ -67,16 +67,17 @@ Current flow:
 1. Open input file.
 2. Detect MIME type.
 3. Stream original bytes through SHA-256.
-4. Stream through the requested storage transform, currently `none` or `zstd`.
-5. Hash the stored bytes while writing.
-6. Write to a temp file.
-7. Sync and close the temp file.
-8. Rename into `blobs/<2>/<2>/<source_sha256>.blob`.
-9. In one SQLite transaction:
+4. Choose the storage transform, currently `auto`, `none`, or `zstd`.
+5. Stream through the selected storage transform.
+6. Hash the stored bytes while writing.
+7. Write to a temp file.
+8. Sync and close the temp file.
+9. Rename into `blobs/<2>/<2>/<source_sha256>.blob`.
+10. In one SQLite transaction:
    - insert or reuse the blob row by `source_sha256`
    - pick a unique document display name
    - insert the document row
-10. Index basic document fields in `document_fts`.
+11. Index document metadata and text-like file contents in `document_fts`.
 
 OCR is not part of the default import path yet.
 
@@ -88,15 +89,43 @@ OCR is not part of the default import path yet.
 4. Decompress if needed.
 5. Write original bytes to the destination file.
 6. Compare the computed stored hash to `stored_sha256`.
-7. Remove the partial export file if extraction fails.
+7. Verify the restored original bytes against `source_sha256`.
+8. Remove the partial export file if extraction fails.
 
-Current gap: export does not yet resolve destination filename collisions.
+Export refuses to overwrite an existing destination file unless the caller
+passes `--overwrite`.
+
+## Delete And Restore
+
+Deletion is currently soft delete:
+
+1. `koru delete <document-id>` sets `deleted_at`.
+2. Default `koru list` hides deleted documents.
+3. `koru list --trash` shows only deleted documents.
+4. `koru list --all` includes both active and deleted documents.
+5. `koru restore <document-id>` clears `deleted_at`.
+
+Blob files are not removed during soft delete. Physical cleanup should be part
+of a later doctor/prune workflow, because several document records can point to
+the same blob.
+
+## Tags
+
+The schema and document domain include tags:
+
+```text
+tags
+document_tags
+```
+
+The list output can show tags through repository support, but CLI commands for
+adding, removing, and listing tags are still planned.
 
 ## Database Rules
 
 - `blobs.source_sha256` is unique.
 - `documents.blob_id` points to `blobs.id`.
-- `documents.display_name` is unique per active folder.
+- `documents.display_name` is unique among active documents.
 - `document_fts.rowid` must equal `documents.id`.
 - Time values are stored as RFC3339Nano text.
 - Legacy Go time strings are still parsed for old local smoke databases.
