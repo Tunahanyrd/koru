@@ -67,6 +67,18 @@ func (s *SQLiteIndex) Remove(ctx context.Context, documentID int64) error {
 	return err
 }
 
+func (s *SQLiteIndex) UpdateTags(ctx context.Context, documentID int64, tags string) error {
+	if err := s.validate(); err != nil {
+		return err
+	}
+	if documentID <= 0 {
+		return ErrInvalidDocumentID
+	}
+
+	_, err := s.db.ExecContext(ctx, updateIndexedDocumentTagsSQL, tags, documentID)
+	return err
+}
+
 // Search returns document IDs whose indexed fields match the plain-text query.
 //
 // The query is normalized with BuildMatchQuery before being passed to SQLite

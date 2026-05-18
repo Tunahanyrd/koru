@@ -16,6 +16,12 @@ INSERT INTO document_fts (
 ) VALUES (?, ?, ?, ?, ?, ?);
 `
 
+const updateIndexedDocumentTagsSQL = `
+UPDATE document_fts
+SET tags = ?
+WHERE rowid = ?;
+`
+
 const searchDocumentIDsSQL = `
 SELECT rowid
 FROM document_fts

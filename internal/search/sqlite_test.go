@@ -90,3 +90,45 @@ func TestSQLiteIndexRoundTrip(t *testing.T) {
 		t.Fatalf("Search after delete returned %+v, want no results", results)
 	}
 }
+
+func TestSQLiteIndexUpdateTags(t *testing.T) {
+	opened, err := store.Open(context.Background(), store.Config{DataDir: t.TempDir()})
+	if err != nil {
+		t.Fatalf("Open returned error: %v", err)
+	}
+	defer opened.Close()
+
+	index := search.NewSQLiteIndex(opened)
+	doc := search.IndexedDocument{
+		DocumentID:       1,
+		Title:            "Lab Notes",
+		OriginalFilename: "lab.txt",
+		DisplayName:      "lab.txt",
+		TextContent:      "oscilloscope",
+	}
+	if err := index.Index(context.Background(), doc); err != nil {
+		t.Fatalf("Index returned error: %v", err)
+	}
+	if err := index.UpdateTags(context.Background(), doc.DocumentID, "physics-lab"); err != nil {
+		t.Fatalf("UpdateTags returned error: %v", err)
+	}
+
+	results, err := index.Search(context.Background(), "physics-lab", 10)
+	if err != nil {
+		t.Fatalf("Search returned error: %v", err)
+	}
+	if len(results) != 1 || results[0].DocumentID != doc.DocumentID {
+		t.Fatalf("Search returned %+v, want one result with id %d", results, doc.DocumentID)
+	}
+
+	if err := index.UpdateTags(context.Background(), doc.DocumentID, ""); err != nil {
+		t.Fatalf("UpdateTags clear returned error: %v", err)
+	}
+	results, err = index.Search(context.Background(), "physics-lab", 10)
+	if err != nil {
+		t.Fatalf("Search after clear returned error: %v", err)
+	}
+	if len(results) != 0 {
+		t.Fatalf("Search after clear returned %+v, want no results", results)
+	}
+}

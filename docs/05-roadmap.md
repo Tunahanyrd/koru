@@ -98,18 +98,17 @@ Initial direction:
 
 ## v0.2.6: Tags 
 
+Done:
+
+- Tag schema
+- Tag domain service
+- SQLite tag repository
+- Document list tag display
 - koru tag add <document-id> <tag>
 - koru tag remove <document-id> <tag>
 - koru tag list <document-id>
 - koru list --tag <tag>
-- fill search index tags
-
-Current status:
-
-- Tag tables exist.
-- Tag service exists.
-- List repository can return tags.
-- CLI tag commands are still not wired.
+- update search index tags after tag changes
 
 ## v0.3: Derived Data And Jobs
 

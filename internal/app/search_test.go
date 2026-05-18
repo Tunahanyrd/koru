@@ -86,6 +86,59 @@ func TestRunSearchRespectsLimit(t *testing.T) {
 	}
 }
 
+func TestRunTagCommandsUpdateListAndSearch(t *testing.T) {
+	dataDir := t.TempDir()
+	inputPath := fileWithContent(t, t.TempDir(), "lab.txt", "spectrometer notes")
+
+	captureStdout(t, func() {
+		if err := Run([]string{"import", "-data-dir", dataDir, inputPath}); err != nil {
+			t.Fatalf("import document: %v", err)
+		}
+	})
+
+	captureStdout(t, func() {
+		if err := Run([]string{"tag", "add", "-data-dir", dataDir, "1", "#Physics Lab"}); err != nil {
+			t.Fatalf("tag add: %v", err)
+		}
+	})
+
+	tagOutput := captureStdout(t, func() {
+		if err := Run([]string{"tag", "list", "-data-dir", dataDir, "1"}); err != nil {
+			t.Fatalf("tag list: %v", err)
+		}
+	})
+	assertOutputContainsAll(t, tagOutput, []string{"physics-lab"})
+
+	listOutput := captureStdout(t, func() {
+		if err := Run([]string{"list", "-data-dir", dataDir, "--tag", "physics-lab"}); err != nil {
+			t.Fatalf("list by tag: %v", err)
+		}
+	})
+	assertOutputContainsAll(t, listOutput, []string{"lab.txt", "physics-lab"})
+
+	searchOutput := captureStdout(t, func() {
+		if err := Run([]string{"search", "-data-dir", dataDir, "physics-lab"}); err != nil {
+			t.Fatalf("search by tag: %v", err)
+		}
+	})
+	assertOutputContainsAll(t, searchOutput, []string{"lab.txt"})
+
+	captureStdout(t, func() {
+		if err := Run([]string{"tag", "remove", "-data-dir", dataDir, "1", "physics-lab"}); err != nil {
+			t.Fatalf("tag remove: %v", err)
+		}
+	})
+
+	searchOutput = captureStdout(t, func() {
+		if err := Run([]string{"search", "-data-dir", dataDir, "physics-lab"}); err != nil {
+			t.Fatalf("search after tag remove: %v", err)
+		}
+	})
+	if strings.TrimSpace(searchOutput) != "" {
+		t.Fatalf("search after tag remove output = %q, want empty", searchOutput)
+	}
+}
+
 func fileWithContent(t *testing.T, dir string, name string, content string) string {
 	t.Helper()
 

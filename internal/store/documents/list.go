@@ -164,7 +164,15 @@ func (r *DocumentRepository) ListWithTags(ctx context.Context, filter document.L
 		offset = 0
 	}
 
-	rows, err := r.db.QueryContext(ctx, listDocumentsWithTagsSQL, filter.OnlyDeleted, filter.IncludeDeleted, limit, offset)
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	if filter.TagID != nil {
+		rows, err = r.db.QueryContext(ctx, listDocumentsWithTagsByTagSQL, *filter.TagID, filter.OnlyDeleted, filter.IncludeDeleted, limit, offset)
+	} else {
+		rows, err = r.db.QueryContext(ctx, listDocumentsWithTagsSQL, filter.OnlyDeleted, filter.IncludeDeleted, limit, offset)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -35,12 +35,12 @@ The core loop is implemented:
 - Plain text-like files are indexed during import.
 - SQLite FTS5 backs document search.
 - PDF/text/image OCR extraction code exists, with PDFium and Tesseract support.
-- Tag domain and database support exists, but tag CLI commands are not wired yet.
+- Tags can be added, removed, listed, filtered, and searched after tag changes.
 
 Some pieces are intentionally still early:
 
-- `doctor`, `backup`, `serve`, job processing, tag CLI commands, boards,
-  thumbnails, and desktop UI are not wired yet.
+- `doctor`, `backup`, `serve`, job processing, boards, thumbnails, and desktop
+  UI are not wired yet.
 - OCR code exists, but OCR jobs are not wired into the default import flow yet.
 - Encryption is modeled in metadata but not implemented.
 
@@ -89,6 +89,9 @@ koru search [flags] <query>
 koru export [flags] <document-id> [out-dir]
 koru delete [flags] <document-id>
 koru restore [flags] <document-id>
+koru tag add [flags] <document-id> <tag>
+koru tag remove [flags] <document-id> <tag>
+koru tag list [flags] <document-id>
 koru ocr [flags] <pdf>
 koru doctor
 koru backup <path>
@@ -104,6 +107,9 @@ koru search
 koru export
 koru delete
 koru restore
+koru tag add
+koru tag remove
+koru tag list
 koru ocr
 ```
 
@@ -122,6 +128,7 @@ koru import --compression auto|none|zstd --compression-level 3 <path>
 koru list --limit 50 --offset 0
 koru list --trash
 koru list --all
+koru list --tag okul
 koru search -limit 20 <query>
 koru export <document-id> [out-dir] --overwrite
 koru ocr --lang tur+eng --max-pages 1 --otsu <pdf>

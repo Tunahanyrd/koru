@@ -36,6 +36,9 @@ func Run(args []string) error {
 	case "restore":
 		return runRestore(args[1:])
 
+	case "tag":
+		return runTag(args[1:])
+
 	case "doctor":
 		return commandNotImplemented("doctor")
 
@@ -64,6 +67,9 @@ Usage:
   koru export <document-id> [out-dir]
   koru delete <document-id>
   koru restore <document-id>
+  koru tag add <document-id> <tag>
+  koru tag remove <document-id> <tag>
+  koru tag list <document-id>
   koru doctor
   koru backup <path>
   koru ocr [flags] <pdf>
@@ -73,6 +79,8 @@ List flags:
         List only trashed documents
   --all
         Include deleted documents
+  --tag string
+        List documents with this tag
 
 Search flags:
   --limit int

@@ -10,6 +10,7 @@ import (
 	"koru/internal/document"
 	"koru/internal/store"
 	"koru/internal/store/documents"
+	"koru/internal/store/tags"
 )
 
 func runList(args []string) error {
@@ -19,6 +20,7 @@ func runList(args []string) error {
 	offset := flags.Int("offset", 0, "documents to skip")
 	includeDeleted := flags.Bool("all", false, "include deleted documents")
 	trashedOnly := flags.Bool("trash", false, "list only trashed documents")
+	tagName := flags.String("tag", "", "list documents with this tag")
 
 	if err := flags.Parse(normalizeFlagArgs(flags, args)); err != nil {
 		return err
@@ -38,13 +40,25 @@ func runList(args []string) error {
 	defer database.Close()
 
 	repo := documents.New(database)
+	filter := document.ListFilter{
+		Limit:          *limit,
+		Offset:         *offset,
+		IncludeDeleted: *includeDeleted,
+	}
+
+	if *tagName != "" {
+		tagRepo := tags.New(database)
+		tagService := document.NewTagService(tagRepo, repo)
+		tag, err := tagService.GetTagByName(ctx, *tagName)
+		if err != nil {
+			return err
+		}
+		filter.TagID = &tag.ID
+	}
 
 	if *trashedOnly {
-		entries, err := repo.ListWithTags(ctx, document.ListFilter{
-			Limit:       *limit,
-			Offset:      *offset,
-			OnlyDeleted: true,
-		})
+		filter.OnlyDeleted = true
+		entries, err := repo.ListWithTags(ctx, filter)
 		if err != nil {
 			return err
 		}
@@ -55,12 +69,6 @@ func runList(args []string) error {
 		}
 
 		return printDocumentList(entries)
-	}
-
-	filter := document.ListFilter{
-		Limit:          *limit,
-		Offset:         *offset,
-		IncludeDeleted: *includeDeleted,
 	}
 
 	entries, err := repo.ListWithTags(ctx, filter)

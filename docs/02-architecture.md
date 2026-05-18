@@ -124,8 +124,8 @@ tags
 document_tags
 ```
 
-The list output can show tags through repository support, but CLI commands for
-adding, removing, and listing tags are still planned.
+The CLI can add, remove, and list document tags. List can filter by tag, and
+tag changes update the FTS tag column for already-indexed documents.
 
 ## Database Rules
 
