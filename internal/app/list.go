@@ -7,8 +7,9 @@ import (
 	"os"
 	"text/tabwriter"
 
-	"koru/internal/db"
 	"koru/internal/document"
+	"koru/internal/store"
+	"koru/internal/store/documents"
 )
 
 func runList(args []string) error {
@@ -27,7 +28,7 @@ func runList(args []string) error {
 	}
 
 	ctx := context.Background()
-	database, err := db.Open(ctx, db.Config{
+	database, err := store.Open(ctx, store.Config{
 		DataDir: *dataDir,
 		File:    "koru.db",
 	})
@@ -36,7 +37,7 @@ func runList(args []string) error {
 	}
 	defer database.Close()
 
-	repo := db.NewDocumentRepository(database)
+	repo := documents.New(database)
 
 	if *trashedOnly {
 		entries, err := repo.ListWithTags(ctx, document.ListFilter{
@@ -75,7 +76,7 @@ func runList(args []string) error {
 	return printDocumentList(entries)
 }
 
-func printDocumentList(entries []db.DocumentListEntry) error {
+func printDocumentList(entries []documents.DocumentListEntry) error {
 	writer := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(writer, "ID\tNAME\tSTATUS\tTAGS\tIMPORTED")
 

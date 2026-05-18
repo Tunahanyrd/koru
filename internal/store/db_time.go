@@ -1,12 +1,12 @@
-package db
+package store
 
 import "time"
 
-func formatDBTime(t time.Time) string {
+func FormatDBTime(t time.Time) string {
 	return t.UTC().Format(time.RFC3339Nano)
 }
 
-func parseDBTime(value string) (time.Time, error) {
+func ParseDBTime(value string) (time.Time, error) {
 	if t, err := time.Parse(time.RFC3339Nano, value); err == nil {
 		return t, nil
 	}

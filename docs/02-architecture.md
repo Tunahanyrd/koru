@@ -15,8 +15,14 @@ internal/document
 internal/blob
   filesystem blob storage, zstd compression, extraction, hash checks
 
-internal/db
-  SQLite open/init, schema, document and tag repositories
+internal/store
+  SQLite open/init, schema, and persistence package root
+
+internal/store/documents
+  document repository
+
+internal/store/tags
+  tag repository
 
 internal/search
   SQLite FTS5 index boundary
@@ -143,7 +149,9 @@ blob file may remain. `koru doctor` should detect and optionally prune it later.
 
 - `blob` knows byte storage, compression, paths, and stored object extraction.
 - `document` knows user-facing document behavior.
-- `db` knows SQLite rows and transactions.
+- `store` knows SQLite open/init, schema, and timestamp encoding.
+- `store/documents` knows document persistence.
+- `store/tags` knows tag persistence.
 - `search` knows FTS indexing/search, not document import.
 - `app` wires concrete implementations together.
 - `ocr` knows extraction engines, not storage policy.

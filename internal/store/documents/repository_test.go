@@ -1,4 +1,4 @@
-package db
+package documents
 
 import (
 	"context"
@@ -7,11 +7,12 @@ import (
 
 	"koru/internal/blob"
 	"koru/internal/document"
+	"koru/internal/store"
 )
 
 func TestListWithTags(t *testing.T) {
 	ctx := context.Background()
-	database, err := Open(ctx, Config{DataDir: t.TempDir()})
+	database, err := store.Open(ctx, store.Config{DataDir: t.TempDir()})
 	if err != nil {
 		t.Fatalf("Open returned error: %v", err)
 	}
@@ -31,7 +32,7 @@ func TestListWithTags(t *testing.T) {
 		t.Fatalf("seed database: %v", err)
 	}
 
-	repo := NewDocumentRepository(database)
+	repo := New(database)
 	entries, err := repo.ListWithTags(ctx, document.ListFilter{Limit: 10})
 	if err != nil {
 		t.Fatalf("ListWithTags returned error: %v", err)
@@ -54,13 +55,13 @@ func TestListWithTags(t *testing.T) {
 
 func TestSaveImportResolvesDuplicateDisplayNames(t *testing.T) {
 	ctx := context.Background()
-	database, err := Open(ctx, Config{DataDir: t.TempDir()})
+	database, err := store.Open(ctx, store.Config{DataDir: t.TempDir()})
 	if err != nil {
 		t.Fatalf("Open returned error: %v", err)
 	}
 	defer database.Close()
 
-	repo := NewDocumentRepository(database)
+	repo := New(database)
 	storedBlob := blob.StoreResult{
 		SourceSHA256: "source-duplicate", StoredSHA256: "stored-duplicate",
 		RelativePath: "so/ur/source-duplicate.blob", OriginalSize: 10, StoredSize: 8,
@@ -88,7 +89,7 @@ func TestSaveImportResolvesDuplicateDisplayNames(t *testing.T) {
 
 func TestSaveImportWithTags(t *testing.T) {
 	ctx := context.Background()
-	database, err := Open(ctx, Config{DataDir: t.TempDir()})
+	database, err := store.Open(ctx, store.Config{DataDir: t.TempDir()})
 	if err != nil {
 		t.Fatalf("Open returned error: %v", err)
 	}
@@ -101,7 +102,7 @@ func TestSaveImportWithTags(t *testing.T) {
 		t.Fatalf("seed tags: %v", err)
 	}
 
-	repo := NewDocumentRepository(database)
+	repo := New(database)
 	storedBlob := blob.StoreResult{
 		SourceSHA256: "source-tags", StoredSHA256: "stored-tags",
 		RelativePath: "so/ur/source-tags.blob", OriginalSize: 10, StoredSize: 8,

@@ -1,4 +1,4 @@
-package db
+package documents
 
 import (
 	"database/sql"
@@ -15,7 +15,7 @@ var _ document.Repository = (*DocumentRepository)(nil)
 
 var ErrMissingDocumentDB = errors.New("document repository db is nil")
 
-func NewDocumentRepository(db *sql.DB) *DocumentRepository {
+func New(db *sql.DB) *DocumentRepository {
 	return &DocumentRepository{db: db}
 }
 

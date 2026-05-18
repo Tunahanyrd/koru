@@ -1,10 +1,11 @@
-package db
+package documents
 
 import (
 	"database/sql"
 	"fmt"
 
 	"koru/internal/document"
+	"koru/internal/store"
 )
 
 type scanner interface {
@@ -42,17 +43,17 @@ func scanDocumentWithExtra(row scanner, doc *document.Document, extra ...any) er
 	doc.Status = document.Status(status)
 
 	var err error
-	if doc.CreatedAt, err = parseDBTime(createdAt); err != nil {
+	if doc.CreatedAt, err = store.ParseDBTime(createdAt); err != nil {
 		return fmt.Errorf("parse created_at: %w", err)
 	}
-	if doc.UpdatedAt, err = parseDBTime(updatedAt); err != nil {
+	if doc.UpdatedAt, err = store.ParseDBTime(updatedAt); err != nil {
 		return fmt.Errorf("parse updated_at: %w", err)
 	}
-	if doc.ImportedAt, err = parseDBTime(importedAt); err != nil {
+	if doc.ImportedAt, err = store.ParseDBTime(importedAt); err != nil {
 		return fmt.Errorf("parse imported_at: %w", err)
 	}
 	if deletedAt.Valid {
-		t, err := parseDBTime(deletedAt.String)
+		t, err := store.ParseDBTime(deletedAt.String)
 		if err != nil {
 			return fmt.Errorf("parse deleted_at: %w", err)
 		}

@@ -7,18 +7,19 @@ import (
 	"fmt"
 	"strconv"
 
-	"koru/internal/db"
+	"koru/internal/store"
+	"koru/internal/store/documents"
 )
 
 func runRestore(args []string) error {
-	flags := flag.NewFlagSet("delete", flag.ContinueOnError)
+	flags := flag.NewFlagSet("restore", flag.ContinueOnError)
 	dataDir := flags.String("data-dir", ".koru", "koru data directory")
 
 	if err := flags.Parse(normalizeFlagArgs(flags, args)); err != nil {
 		return err
 	}
 	if flags.NArg() != 1 {
-		return errors.New("usage: koru delete [flags] <document-id>")
+		return errors.New("usage: koru restore [flags] <document-id>")
 	}
 
 	documentID, err := strconv.ParseInt(flags.Arg(0), 10, 64)
@@ -27,7 +28,7 @@ func runRestore(args []string) error {
 	}
 
 	ctx := context.Background()
-	database, err := db.Open(ctx, db.Config{
+	database, err := store.Open(ctx, store.Config{
 		DataDir: *dataDir,
 		File:    "koru.db",
 	})
@@ -36,7 +37,7 @@ func runRestore(args []string) error {
 	}
 	defer database.Close()
 
-	repo := db.NewDocumentRepository(database)
+	repo := documents.New(database)
 
 	if err := repo.Restore(ctx, documentID); err != nil {
 		return err

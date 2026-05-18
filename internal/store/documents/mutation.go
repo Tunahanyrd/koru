@@ -1,10 +1,11 @@
-package db
+package documents
 
 import (
 	"context"
 	"time"
 
 	"koru/internal/apperrors"
+	"koru/internal/store"
 )
 
 func (r *DocumentRepository) SoftDelete(ctx context.Context, id int64) error {
@@ -13,7 +14,7 @@ func (r *DocumentRepository) SoftDelete(ctx context.Context, id int64) error {
 	}
 
 	now := time.Now().UTC()
-	result, err := r.db.ExecContext(ctx, softDeleteDocumentSQL, formatDBTime(now), formatDBTime(now), id)
+	result, err := r.db.ExecContext(ctx, softDeleteDocumentSQL, store.FormatDBTime(now), store.FormatDBTime(now), id)
 	if err != nil {
 		return err
 	}
@@ -35,7 +36,7 @@ func (r *DocumentRepository) Restore(ctx context.Context, id int64) error {
 	}
 
 	now := time.Now().UTC()
-	result, err := r.db.ExecContext(ctx, restoreDocumentSQL, formatDBTime(now), id)
+	result, err := r.db.ExecContext(ctx, restoreDocumentSQL, store.FormatDBTime(now), id)
 	if err != nil {
 		return err
 	}

@@ -2,10 +2,9 @@ package search_test
 
 import (
 	"context"
-	"testing"
-
-	"koru/internal/db"
 	"koru/internal/search"
+	"koru/internal/store"
+	"testing"
 )
 
 func TestNormalizeLimit(t *testing.T) {
@@ -51,7 +50,7 @@ func TestBuildMatchQuery(t *testing.T) {
 }
 
 func TestSQLiteIndexRoundTrip(t *testing.T) {
-	opened, err := db.Open(context.Background(), db.Config{DataDir: t.TempDir()})
+	opened, err := store.Open(context.Background(), store.Config{DataDir: t.TempDir()})
 	if err != nil {
 		t.Fatalf("Open returned error: %v", err)
 	}

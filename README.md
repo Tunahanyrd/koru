@@ -222,11 +222,11 @@ error.
 cmd/koru/           binary entrypoint
 internal/app/       CLI command wiring
 internal/blob/      content-addressed blob storage and extraction
-internal/db/        SQLite connection, schema, and repositories
 internal/document/  document domain model and import/export service
 internal/job/       background job model
 internal/search/    SQLite FTS5 index
 internal/ocr/       PDFium/Tesseract OCR pipeline
+internal/store/     SQLite connection, schema, and persistence packages
 docs/               product and technical design notes
 ```
 

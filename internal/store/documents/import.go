@@ -1,4 +1,4 @@
-package db
+package documents
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"koru/internal/blob"
 	"koru/internal/document"
+	"koru/internal/store"
 )
 
 func (r *DocumentRepository) SaveImport(ctx context.Context, doc document.Document, storedBlob blob.StoreResult, tagIDs []int64) (document.Document, error) {
@@ -32,7 +33,7 @@ func (r *DocumentRepository) SaveImport(ctx context.Context, doc document.Docume
 		string(storedBlob.Compression),
 		storedBlob.CompressionLevel,
 		string(storedBlob.Encryption),
-		formatDBTime(doc.ImportedAt),
+		store.FormatDBTime(doc.ImportedAt),
 	).Scan(&blobID); err != nil {
 		return document.Document{}, fmt.Errorf("upsert blob: %w", err)
 	}
@@ -60,9 +61,9 @@ func (r *DocumentRepository) SaveImport(ctx context.Context, doc document.Docume
 		doc.Extension,
 		doc.MimeType,
 		string(doc.Status),
-		formatDBTime(doc.CreatedAt),
-		formatDBTime(doc.UpdatedAt),
-		formatDBTime(doc.ImportedAt),
+		store.FormatDBTime(doc.CreatedAt),
+		store.FormatDBTime(doc.UpdatedAt),
+		store.FormatDBTime(doc.ImportedAt),
 	).Scan(&doc.ID); err != nil {
 		return document.Document{}, fmt.Errorf("insert document: %w", err)
 	}

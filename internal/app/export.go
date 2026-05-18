@@ -8,8 +8,9 @@ import (
 	"strconv"
 
 	"koru/internal/blob"
-	"koru/internal/db"
 	"koru/internal/document"
+	"koru/internal/store"
+	"koru/internal/store/documents"
 )
 
 func runExport(args []string) error {
@@ -45,7 +46,7 @@ func runExport(args []string) error {
 	}
 
 	ctx := context.Background()
-	database, err := db.Open(ctx, db.Config{
+	database, err := store.Open(ctx, store.Config{
 		DataDir: *dataDir,
 		File:    "koru.db",
 	})
@@ -55,7 +56,7 @@ func runExport(args []string) error {
 	defer database.Close()
 
 	storage := blob.NewStorage(*dataDir)
-	repo := db.NewDocumentRepository(database)
+	repo := documents.New(database)
 	service := document.NewService(&storage, repo, nil, nil)
 
 	if err := service.Export(ctx, documentID, outDir, *overwrite); err != nil {

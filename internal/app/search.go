@@ -4,9 +4,10 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"koru/internal/db"
 	"koru/internal/document"
 	"koru/internal/search"
+	"koru/internal/store"
+	"koru/internal/store/documents"
 	"os"
 	"strings"
 	"text/tabwriter"
@@ -27,7 +28,7 @@ func runSearch(args []string) error {
 	}
 
 	ctx := context.Background()
-	database, err := db.Open(ctx, db.Config{
+	database, err := store.Open(ctx, store.Config{
 		DataDir: *dataDir,
 		File:    "koru.db",
 	})
@@ -35,7 +36,7 @@ func runSearch(args []string) error {
 		return err
 	}
 	defer database.Close()
-	repo := db.NewDocumentRepository(database)
+	repo := documents.New(database)
 	index := search.NewSQLiteIndex(database)
 	results, err := index.Search(ctx, query, *limit)
 	if err != nil {

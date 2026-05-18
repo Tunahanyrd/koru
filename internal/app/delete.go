@@ -7,7 +7,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"koru/internal/db"
+	"koru/internal/store"
+	"koru/internal/store/documents"
 )
 
 func runDelete(args []string) error {
@@ -27,7 +28,7 @@ func runDelete(args []string) error {
 	}
 
 	ctx := context.Background()
-	database, err := db.Open(ctx, db.Config{
+	database, err := store.Open(ctx, store.Config{
 		DataDir: *dataDir,
 		File:    "koru.db",
 	})
@@ -36,7 +37,7 @@ func runDelete(args []string) error {
 	}
 	defer database.Close()
 
-	repo := db.NewDocumentRepository(database)
+	repo := documents.New(database)
 
 	doc, err := repo.Get(ctx, documentID)
 	if err != nil {

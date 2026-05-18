@@ -7,9 +7,10 @@ import (
 	"fmt"
 
 	"koru/internal/blob"
-	"koru/internal/db"
 	"koru/internal/document"
 	"koru/internal/search"
+	"koru/internal/store"
+	"koru/internal/store/documents"
 )
 
 func runImport(args []string) error {
@@ -31,7 +32,7 @@ func runImport(args []string) error {
 	}
 
 	ctx := context.Background()
-	database, err := db.Open(ctx, db.Config{
+	database, err := store.Open(ctx, store.Config{
 		DataDir: *dataDir,
 		File:    "koru.db",
 	})
@@ -41,7 +42,7 @@ func runImport(args []string) error {
 	defer database.Close()
 
 	storage := blob.NewStorage(*dataDir)
-	repo := db.NewDocumentRepository(database)
+	repo := documents.New(database)
 	searchIndex := search.NewSQLiteIndex(database)
 	service := document.NewService(&storage, repo, nil, searchIndex)
 

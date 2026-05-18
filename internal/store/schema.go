@@ -1,4 +1,4 @@
-package db
+package store
 
 const InitialSchema = `
 CREATE TABLE IF NOT EXISTS blobs (
