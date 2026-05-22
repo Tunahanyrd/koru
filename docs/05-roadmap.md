@@ -112,8 +112,7 @@ Done:
 
 ## v0.3: Derived Data And Jobs
 
-OCR code exists, but derived data and background processing are not wired into
-the import flow.
+OCR code exists, but derived data and background processing are not wired into the import flow.
 
 - Create OCR jobs during import
 - Add a simple worker loop
@@ -140,25 +139,31 @@ the import flow.
 
 ## v0.5: Desktop Experience
 
-The desktop app should expose the same boring, local-first model without hiding
-the data directory from the user.
+The desktop experience should feel closer to a local-first document investigation board than a folder-based file manager. Rather than a boring file grid, it introduces a "Murder Board" style infinite canvas.
 
-- Package a desktop shell
-- Drag-and-drop import
-- Document list
-- Tag editor
-- Search UI
-- Export/open-in-folder action
-- OCR status and retry action
-- Preview/thumbnail surface
-- Health check status
+- Package a desktop shell (Tauri/Wails or Local Bridge + Webview)
+- Infinite Canvas ("Murder Board") interface with dark dots grid
+- Interactive document node cards with zoom & pan
+- Color-coded connection threads:
+  - Red: Manual user-drawn links
+  - Yellow: Shared-tag implicit links
+  - Green: Semantic similarity AI links
+- Drag-and-drop local import directly onto canvas coordinates
+- Interactive Tag editor & tag highlights on hover
+- Unified document search and canvas filtering
+- Export & "reveal-in-file-manager" actions
+- OCR queue processing status and repair triggers
+- Health check summary dashboard
 
 Canceled:
 - Folder tree
 - Folder import watcher
 
+See [06-murder-board-design.md](file:///home/tunahan/Projects/docstore/docs/06-murder-board-design.md) for the visual canvas architecture.
+
 ## Later
 
+- Local AI Embeddings for semantic relationship calculation (BERT/Sentence-Transformers via ONNX)
 - Optional vault mode encryption
 - Plaintext metadata warnings for encrypted vaults
 - Better OCR preprocessing
