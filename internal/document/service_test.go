@@ -118,7 +118,7 @@ func newExportTestService(t *testing.T) (*Service, Document, *exportTestReposito
 			Encryption:   stored.Encryption,
 		},
 	}
-	return NewService(&storage, repo, nil, nil), doc, repo, content
+	return NewService(&storage, repo, nil, nil, nil), doc, repo, content
 }
 
 type exportTestRepository struct {
@@ -149,3 +149,25 @@ func (r *exportTestRepository) SoftDelete(context.Context, int64) error {
 func (r *exportTestRepository) Restore(ctx context.Context, id int64) error {
 	return errors.New("not implemented")
 }
+
+func (r *exportTestRepository) UpdateStatus(ctx context.Context, id int64, status Status) error {
+	return errors.New("not implemented")
+}
+
+func (r *exportTestRepository) SaveDerivedBlob(ctx context.Context, dblob DerivedBlob) error {
+	return errors.New("not implemented")
+}
+
+func (r *exportTestRepository) GetDerivedBlob(ctx context.Context, documentID int64, kind DerivedKind) (DerivedBlob, error) {
+	return DerivedBlob{}, errors.New("not implemented")
+}
+
+func (r *exportTestRepository) GetTagsString(ctx context.Context, documentID int64) (string, error) {
+	return "", nil
+}
+
+func (r *exportTestRepository) GetIndexableDocuments(ctx context.Context) ([]IndexableDocument, error) {
+	return nil, nil
+}
+
+

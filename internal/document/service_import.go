@@ -12,6 +12,7 @@ import (
 	"koru/internal/blob"
 	"koru/internal/ocr"
 	"koru/internal/search"
+	"koru/internal/store/jobs"
 
 	"github.com/gabriel-vasile/mimetype"
 )
@@ -46,6 +47,12 @@ func (s *Service) Import(ctx context.Context, req ImportRequest) (ImportResult, 
 		return ImportResult{}, err
 	}
 
+	docStatus := StatusImported
+	isOCRable := mimeType.String() == "application/pdf" || strings.HasPrefix(mimeType.String(), "image/")
+	if isOCRable {
+		docStatus = StatusProcessing
+	}
+
 	now := time.Now().UTC()
 	doc := Document{
 		Title:            titleForImport(req, req.Path),
@@ -53,7 +60,7 @@ func (s *Service) Import(ctx context.Context, req ImportRequest) (ImportResult, 
 		DisplayName:      displayNameForImport(req, req.Path),
 		Extension:        strings.ToLower(filepath.Ext(req.Path)),
 		MimeType:         mimeType.String(),
-		Status:           StatusImported,
+		Status:           docStatus,
 		CreatedAt:        now,
 		UpdatedAt:        now,
 		ImportedAt:       now,
@@ -64,28 +71,24 @@ func (s *Service) Import(ctx context.Context, req ImportRequest) (ImportResult, 
 		return ImportResult{}, err
 	}
 
-	var ocrResult *ocr.ExtractResult
-	if s.ocr != nil {
-		extractReq := req.OCR
-		extractReq.Path = req.Path
-		extractReq.MimeType = mimeType.String()
-
-		extracted, err := s.ocr.Extract(ctx, extractReq)
+	var ocrJobScheduled bool
+	if isOCRable && s.jobsRepo != nil {
+		_, err = s.jobsRepo.CreateJob(ctx, doc.ID, jobs.KindOCR)
 		if err != nil {
-			return ImportResult{}, err
+			return ImportResult{}, fmt.Errorf("queue ocr job: %w", err)
 		}
-		ocrResult = &extracted
+		ocrJobScheduled = true
 	}
 
-	indexedText := textContent(ocrResult)
-	if indexedText == "" {
+	var indexedText string
+	if !ocrJobScheduled {
 		indexedText, err = extractIndexableText(req.Path, mimeType.String())
 		if err != nil {
 			return ImportResult{}, err
 		}
 	}
 
-	if s.searchIndex != nil {
+	if !ocrJobScheduled && s.searchIndex != nil {
 		if err := s.searchIndex.Index(ctx, search.IndexedDocument{
 			DocumentID:       doc.ID,
 			Title:            doc.Title,
@@ -100,7 +103,6 @@ func (s *Service) Import(ctx context.Context, req ImportRequest) (ImportResult, 
 	return ImportResult{
 		Document: doc,
 		Blob:     storedBlob,
-		OCR:      ocrResult,
 		Imported: now,
 	}, nil
 }

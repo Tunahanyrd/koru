@@ -11,6 +11,7 @@ import (
 	"koru/internal/search"
 	"koru/internal/store"
 	"koru/internal/store/documents"
+	"koru/internal/store/jobs"
 )
 
 func runImport(args []string) error {
@@ -44,7 +45,8 @@ func runImport(args []string) error {
 	storage := blob.NewStorage(*dataDir)
 	repo := documents.New(database)
 	searchIndex := search.NewSQLiteIndex(database)
-	service := document.NewService(&storage, repo, nil, searchIndex)
+	jobsRepo := jobs.New(database)
+	service := document.NewService(&storage, repo, nil, searchIndex, jobsRepo)
 
 	result, err := service.Import(ctx, document.ImportRequest{
 		Path:             flags.Arg(0),

@@ -48,6 +48,9 @@ func Run(args []string) error {
 	case "ocr":
 		return runOCR(args[1:])
 
+	case "work":
+		return runWork(args[1:])
+
 	case "help", "-h", "--help":
 		return printHelp()
 
@@ -61,6 +64,7 @@ func printHelp() error {
 
 Usage:
   koru serve
+  koru work [flags]
   koru import <path>
   koru list [flags]
   koru search [flags] <query>

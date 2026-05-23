@@ -5,6 +5,7 @@ import (
 	"koru/internal/blob"
 	"koru/internal/ocr"
 	"koru/internal/search"
+	"koru/internal/store/jobs"
 )
 
 type Service struct {
@@ -12,14 +13,16 @@ type Service struct {
 	repository  Repository
 	ocr         ocr.Extractor
 	searchIndex search.Index
+	jobsRepo    jobs.Repository
 }
 
-func NewService(storage *blob.Storage, repository Repository, extractor ocr.Extractor, searchIndex search.Index) *Service {
+func NewService(storage *blob.Storage, repository Repository, extractor ocr.Extractor, searchIndex search.Index, jobsRepo jobs.Repository) *Service {
 	return &Service{
 		storage:     storage,
 		repository:  repository,
 		ocr:         extractor,
 		searchIndex: searchIndex,
+		jobsRepo:    jobsRepo,
 	}
 }
 

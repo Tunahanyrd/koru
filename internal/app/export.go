@@ -11,6 +11,7 @@ import (
 	"koru/internal/document"
 	"koru/internal/store"
 	"koru/internal/store/documents"
+	"koru/internal/store/jobs"
 )
 
 func runExport(args []string) error {
@@ -57,7 +58,8 @@ func runExport(args []string) error {
 
 	storage := blob.NewStorage(*dataDir)
 	repo := documents.New(database)
-	service := document.NewService(&storage, repo, nil, nil)
+	jobsRepo := jobs.New(database)
+	service := document.NewService(&storage, repo, nil, nil, jobsRepo)
 
 	if err := service.Export(ctx, documentID, outDir, *overwrite); err != nil {
 		return err
