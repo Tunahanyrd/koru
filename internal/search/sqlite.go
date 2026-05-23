@@ -119,6 +119,39 @@ func (s *SQLiteIndex) Search(ctx context.Context, query string, limit int) ([]Re
 	return results, nil
 }
 
+func (s *SQLiteIndex) Rebuild(ctx context.Context, docs []IndexedDocument) error {
+	if err := s.validate(); err != nil {
+		return err
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(ctx, "DELETE FROM document_fts;"); err != nil {
+		return err
+	}
+
+	for _, doc := range docs {
+		if _, err := tx.ExecContext(
+			ctx,
+			insertIndexedDocumentSQL,
+			doc.DocumentID,
+			doc.Title,
+			doc.OriginalFilename,
+			doc.DisplayName,
+			doc.Tags,
+			doc.TextContent,
+		); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit()
+}
+
 func (s *SQLiteIndex) validate() error {
 	if s == nil || s.db == nil {
 		return ErrMissingDB
