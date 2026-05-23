@@ -71,6 +71,14 @@ func initialize(ctx context.Context, database *sql.DB) error {
 		return fmt.Errorf("apply sqlite schema: %w", err)
 	}
 
+	timeStr := FormatDBTime(time.Now().UTC())
+	if _, err := database.ExecContext(ctx, `
+		INSERT OR IGNORE INTO settings (key, value, created_at, updated_at)
+		VALUES ('active_workers', '1', ?, ?);
+	`, timeStr, timeStr); err != nil {
+		return fmt.Errorf("initialize settings: %w", err)
+	}
+
 	return nil
 }
 

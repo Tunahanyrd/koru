@@ -86,4 +86,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_display_name
     ON documents(display_name)
     WHERE deleted_at IS NULL;
 
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 `

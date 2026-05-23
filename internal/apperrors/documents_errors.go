@@ -7,6 +7,7 @@ var (
 	ErrMissingRepository       = errors.New("document repository is nil")
 	ErrMissingPath             = errors.New("document path is empty")
 	ErrExportDestinationExists = errors.New("export destination exists")
+	ErrMissingOCRExtractor     = errors.New("OCR extractor is not configured")
 )
 
 var (
