@@ -21,6 +21,24 @@ type Repository interface {
 	List(ctx context.Context, filter ListFilter) ([]Document, error)
 	SoftDelete(ctx context.Context, id int64) error
 	Restore(ctx context.Context, id int64) error
+	UpdateStatus(ctx context.Context, id int64, status Status) error
+	SaveDerivedBlob(ctx context.Context, dblob DerivedBlob) error
+	GetDerivedBlob(ctx context.Context, documentID int64, kind DerivedKind) (DerivedBlob, error)
+	GetTagsString(ctx context.Context, documentID int64) (string, error)
+	GetIndexableDocuments(ctx context.Context) ([]IndexableDocument, error)
+}
+
+type IndexableDocument struct {
+	ID               int64
+	Title            string
+	OriginalFilename string
+	DisplayName      string
+	MimeType         string
+	Tags             string
+	DerivedPath      string
+	BlobPath         string
+	Compression      string
+	Encryption       string
 }
 
 type TagRepository interface {

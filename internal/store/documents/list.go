@@ -223,3 +223,51 @@ func buildPlaceholders(n int) string {
 	}
 	return string(b)
 }
+
+func (r *DocumentRepository) GetTagsString(ctx context.Context, documentID int64) (string, error) {
+	if err := r.validate(); err != nil {
+		return "", err
+	}
+	var tags string
+	err := r.db.QueryRowContext(ctx, selectTagsStringSQL, documentID).Scan(&tags)
+	return tags, err
+}
+
+func (r *DocumentRepository) GetIndexableDocuments(ctx context.Context) ([]document.IndexableDocument, error) {
+	if err := r.validate(); err != nil {
+		return nil, err
+	}
+
+	rows, err := r.db.QueryContext(ctx, selectIndexableDocumentsSQL)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var docs []document.IndexableDocument
+	for rows.Next() {
+		var d document.IndexableDocument
+		if err := rows.Scan(
+			&d.ID,
+			&d.Title,
+			&d.OriginalFilename,
+			&d.DisplayName,
+			&d.MimeType,
+			&d.Tags,
+			&d.DerivedPath,
+			&d.BlobPath,
+			&d.Compression,
+			&d.Encryption,
+		); err != nil {
+			return nil, err
+		}
+		docs = append(docs, d)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return docs, nil
+}
+

@@ -158,7 +158,73 @@ SET deleted_at = NULL, updated_at = ?
 WHERE id = ? AND deleted_at IS NOT NULL;
 `
 
+// STATUS & TAG MUTATIONS
 const insertDocumentTagSQL = `
 INSERT OR IGNORE INTO document_tags (document_id, tag_id)
 VALUES (?, ?);
+`
+
+const updateDocumentStatusSQL = `
+UPDATE documents
+SET status = ?, updated_at = ?
+WHERE id = ?;
+`
+
+// DERIVED BLOBS
+const insertDerivedBlobSQL = `
+INSERT INTO derived_blobs (
+	document_id,
+	kind,
+	relative_path,
+	sha256,
+	size,
+	mime_type,
+	created_at,
+	updated_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(document_id, kind) DO UPDATE SET
+	relative_path = excluded.relative_path,
+	sha256 = excluded.sha256,
+	size = excluded.size,
+	mime_type = excluded.mime_type,
+	updated_at = excluded.updated_at
+RETURNING id;
+`
+
+const selectDerivedBlobSQL = `
+SELECT id, document_id, kind, relative_path, sha256, size, mime_type, created_at, updated_at
+FROM derived_blobs
+WHERE document_id = ? AND kind = ?;
+`
+
+// SEARCH INDEX REBUILD HELPERS
+const selectTagsStringSQL = `
+SELECT COALESCE(GROUP_CONCAT(t.name, ', '), '')
+FROM document_tags dt
+JOIN tags t ON t.id = dt.tag_id
+WHERE dt.document_id = ?
+ORDER BY t.name;
+`
+
+const selectIndexableDocumentsSQL = `
+SELECT 
+	d.id, 
+	d.title, 
+	d.original_filename, 
+	d.display_name,
+	d.mime_type,
+	COALESCE((
+		SELECT GROUP_CONCAT(t.name, ', ') 
+		FROM document_tags dt 
+		JOIN tags t ON t.id = dt.tag_id 
+		WHERE dt.document_id = d.id
+	), '') AS tags,
+	COALESCE(db.relative_path, '') AS derived_path,
+	b.relative_path AS blob_path,
+	b.compression,
+	b.encryption
+FROM documents d
+JOIN blobs b ON b.id = d.blob_id
+LEFT JOIN derived_blobs db ON db.document_id = d.id AND db.kind = 'ocr_text'
+WHERE d.deleted_at IS NULL;
 `
