@@ -112,14 +112,15 @@ Done:
 
 ## v0.3: Derived Data And Jobs
 
-OCR code exists, but derived data and background processing are not wired into the import flow.
+Done:
 
-- Create OCR jobs during import
-- Add a simple worker loop
-- Store OCR text as a compressed derived blob
-- Index OCR text after extraction
-- Track job attempts and failures
-- Rebuild the FTS index from stored metadata and derived text
+- Create OCR jobs during import instead of synchronous OCR
+- Background worker loop with graceful shutdown (`koru work` command)
+- Dynamic concurrency worker scaling via `settings` table in SQLite
+- Store OCR text as a zstd-compressed derived blob (`derived_blobs` table)
+- Index OCR text after extraction in FTS5
+- Track job attempts, retry up to 3 times, keep document status as processing during retries
+- Rebuild the FTS index from stored metadata and decompressed derived text
 
 ## v0.4: Reliability Tools
 
