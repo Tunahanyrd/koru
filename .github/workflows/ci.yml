@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+jobs:
+  build:
+    name: Build & Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libwebp-dev
+
+      - name: Build
+        run: go build ./...
+
+      - name: Unit & Repository Tests
+        run: go test ./... -count=1 -timeout 120s
+
+      - name: Race Detector
+        run: go test -race ./... -count=1 -timeout 120s
+
+  integration:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            sqlite3 \
+            libwebp-dev
+
+      - name: Make scripts executable
+        run: chmod +x integration/*.sh
+
+      - name: Run integration suite (no real OCR)
+        run: |
+          # ocr_success_flow.sh is skipped automatically when tesseract is absent.
+          bash integration/run_all.sh
+
+  real-ocr:
+    name: Real OCR Tests (optional)
+    runs-on: ubuntu-latest
+    # Only run when manually triggered or when label 'real-ocr' is present on a PR.
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'real-ocr'))
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Tesseract and system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            tesseract-ocr \
+            tesseract-ocr-eng \
+            sqlite3 \
+            libwebp-dev
+
+      - name: Make scripts executable
+        run: chmod +x integration/*.sh
+
+      - name: Build binary
+        run: go build -o bin/koru ./cmd/koru
+
+      - name: Real OCR integration test
+        run: |
+          KORU_TEST_REAL_OCR=1 bash integration/ocr_success_flow.sh
