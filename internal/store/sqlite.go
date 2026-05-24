@@ -74,8 +74,13 @@ func initialize(ctx context.Context, database *sql.DB) error {
 	timeStr := FormatDBTime(time.Now().UTC())
 	if _, err := database.ExecContext(ctx, `
 		INSERT OR IGNORE INTO settings (key, value, created_at, updated_at)
-		VALUES ('active_workers', '1', ?, ?);
-	`, timeStr, timeStr); err != nil {
+		VALUES
+			(?, ?, ?, ?),
+			(?, ?, ?, ?);
+	`,
+		SettingActiveWorkers, fmt.Sprint(DefaultActiveWorkers), timeStr, timeStr,
+		SettingDoctorMaxConcurrency, fmt.Sprint(DefaultDoctorMaxConcurrency), timeStr, timeStr,
+	); err != nil {
 		return fmt.Errorf("initialize settings: %w", err)
 	}
 

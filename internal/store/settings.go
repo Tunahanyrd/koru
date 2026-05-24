@@ -8,6 +8,13 @@ import (
 	"time"
 )
 
+const (
+	SettingActiveWorkers        = "active_workers"
+	SettingDoctorMaxConcurrency = "doctor_max_concurrency"
+	DefaultActiveWorkers        = 1
+	DefaultDoctorMaxConcurrency = 4
+)
+
 func GetSetting(ctx context.Context, db *sql.DB, key string) (string, error) {
 	var value string
 	err := db.QueryRowContext(ctx, "SELECT value FROM settings WHERE key = ?;", key).Scan(&value)
@@ -30,19 +37,27 @@ func UpdateSetting(ctx context.Context, db *sql.DB, key string, value string) er
 }
 
 func GetActiveWorkers(ctx context.Context, db *sql.DB) (int, error) {
-	val, err := GetSetting(ctx, db, "active_workers")
+	return getPositiveIntSetting(ctx, db, SettingActiveWorkers, DefaultActiveWorkers)
+}
+
+func GetDoctorMaxConcurrency(ctx context.Context, db *sql.DB) (int, error) {
+	return getPositiveIntSetting(ctx, db, SettingDoctorMaxConcurrency, DefaultDoctorMaxConcurrency)
+}
+
+func getPositiveIntSetting(ctx context.Context, db *sql.DB, key string, fallback int) (int, error) {
+	val, err := GetSetting(ctx, db, key)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return 1, nil
+			return fallback, nil
 		}
 		return 0, err
 	}
 	count, err := strconv.Atoi(val)
 	if err != nil {
-		return 1, nil
+		return fallback, nil
 	}
 	if count <= 0 {
-		return 1, nil
+		return fallback, nil
 	}
 	return count, nil
 }
