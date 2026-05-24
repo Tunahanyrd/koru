@@ -140,6 +140,32 @@ Done:
 - Add backup archive command
 - Add restore command
 
+## v0.4.1: Shared-Tag Graph Groundwork
+
+This release makes the backend ready for a frontend canvas where documents that
+share tags can automatically connect and cluster near each other. It does not
+implement the full desktop board yet; it exposes stable graph data that a
+frontend can lay out.
+
+Done:
+
+- Add a document graph domain model:
+  - nodes represent documents
+  - edges represent derived relationships
+  - edge reasons include shared tags
+- Add a shared-tag edge query in the store layer
+- Return one edge per document pair with at least one shared tag
+- Include shared tag names on each edge for frontend inspectors/tooltips
+- Keep shared-tag edges derived at query time, not persisted
+- Add deterministic ordering for graph nodes and edges
+- Add tests for:
+  - no tags means no edges
+  - one shared tag creates one edge
+  - multiple shared tags collapse into one edge with all reasons
+  - deleted documents are excluded by default
+- Add a small CLI/debug command or internal app surface to inspect graph output
+- Defer board positions, manual links, and semantic links to v0.5+
+
 ## v0.5: Desktop Experience
 
 The desktop experience should feel closer to a local-first document investigation board than a folder-based file manager. Rather than a boring file grid, it introduces a "Murder Board" style infinite canvas.

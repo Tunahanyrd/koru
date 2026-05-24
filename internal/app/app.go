@@ -45,6 +45,9 @@ func Run(args []string) error {
 	case "backup":
 		return runBackup(args[1:])
 
+	case "graph":
+		return runGraph(args[1:])
+
 	case "ocr":
 		return runOCR(args[1:])
 
@@ -77,6 +80,7 @@ Usage:
   koru doctor [--full] [--json] [--repair-derived] [--prune-orphans] [--rebuild-search] [--max-concurrency N]
   koru backup create <path> [--mode archive|local]
   koru backup restore <backup-path> <target-data-dir> [--force]
+  koru graph --json
   koru ocr [flags] <pdf>
 
 List flags:

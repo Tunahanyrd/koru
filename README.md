@@ -98,6 +98,7 @@ koru work [flags]
 koru doctor
 koru backup create <path>
 koru backup restore <backup-path> <target-data-dir>
+koru graph --json
 koru serve
 ```
 
@@ -118,6 +119,7 @@ koru doctor
 koru backup create
 koru backup restore
 koru work
+koru graph
 ```
 
 Not wired yet:
@@ -140,6 +142,7 @@ koru ocr --lang tur+eng --max-pages 1 --otsu <pdf>
 koru doctor --full --repair-derived --prune-orphans
 koru backup create ./backup.tar.gz --mode archive
 koru backup restore ./backup.tar.gz ./restored-data
+koru graph --json
 ```
 
 ## Search
