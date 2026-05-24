@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"os"
 
 	"koru/internal/blob"
 	"koru/internal/doctor"
@@ -82,7 +83,7 @@ func runDoctor(args []string) error {
 	}
 
 	if *jsonOutput {
-		enc := json.NewEncoder(flags.Output())
+		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
 		return enc.Encode(report)
 	}
