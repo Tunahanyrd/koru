@@ -44,7 +44,7 @@ run_worker_until() {
 # ── Build binary ───────────────────────────────────────────────────────────
 build_koru() {
     echo -e "${BLUE}Building Koru binary...${NC}"
-    go build -o "$BIN_PATH" "$REPO_ROOT/cmd/koru"
+    GOCACHE="${GOCACHE:-/tmp/docstore-go-build}" go build -o "$BIN_PATH" "$REPO_ROOT/cmd/koru"
     echo -e "${GREEN}OK: binary built${NC}"
 }
 

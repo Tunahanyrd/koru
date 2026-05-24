@@ -9,6 +9,7 @@ PASS=0; FAIL=0; SCRIPTS=()
 SCRIPTS+=(
     "$SUITE_DIR/smoke_text_flow.sh"
     "$SUITE_DIR/trash_tags_search.sh"
+    "$SUITE_DIR/graph_shared_tags.sh"
     "$SUITE_DIR/export_integrity.sh"
     "$SUITE_DIR/ocr_failure_retry.sh"
 )
