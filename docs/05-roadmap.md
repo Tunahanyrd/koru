@@ -126,6 +126,8 @@ Done:
 
 `koru doctor` should become the safe health check for local storage.
 
+Done:
+
 - Implement `koru doctor`
 - Verify every DB blob row has a file
 - Verify every blob file hash matches `stored_sha256`

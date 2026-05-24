@@ -8,12 +8,12 @@ find it again, and export it back without depending on a cloud service.
 
 The current product direction is a tag-driven, searchable document archive
 rather than a folder-heavy file manager. The CLI is the working surface today;
-desktop UI, OCR jobs, health checks, and backup workflows are planned on top of
-the same local storage core.
+desktop UI, boards, thumbnails, and sharing workflows are planned on top of the
+same local storage core.
 
 ## Current Status
 
-Koru is currently at `v0.1`: the local storage core works.
+Koru is currently at `v0.4`: reliability tools are wired into the CLI.
 
 The core loop is implemented:
 
@@ -36,12 +36,13 @@ The core loop is implemented:
 - SQLite FTS5 backs document search.
 - PDF/text/image OCR extraction code exists, with PDFium and Tesseract support.
 - Tags can be added, removed, listed, filtered, and searched after tag changes.
+- OCR jobs run through the background worker and store derived OCR text.
+- `koru doctor` checks local storage health and can repair explicit safe cases.
+- `koru backup create` and `koru backup restore` support local recovery flows.
 
 Some pieces are intentionally still early:
 
-- `doctor`, `backup`, `serve`, job processing, boards, thumbnails, and desktop
-  UI are not wired yet.
-- OCR code exists, but OCR jobs are not wired into the default import flow yet.
+- `serve`, boards, thumbnails, and desktop UI are not wired yet.
 - Encryption is modeled in metadata but not implemented.
 
 ## Quick Start
@@ -93,8 +94,10 @@ koru tag add [flags] <document-id> <tag>
 koru tag remove [flags] <document-id> <tag>
 koru tag list [flags] <document-id>
 koru ocr [flags] <pdf>
+koru work [flags]
 koru doctor
-koru backup <path>
+koru backup create <path>
+koru backup restore <backup-path> <target-data-dir>
 koru serve
 ```
 
@@ -111,13 +114,15 @@ koru tag add
 koru tag remove
 koru tag list
 koru ocr
+koru doctor
+koru backup create
+koru backup restore
+koru work
 ```
 
 Not wired yet:
 
 ```text
-koru doctor
-koru backup
 koru serve
 ```
 
@@ -132,6 +137,9 @@ koru list --tag okul
 koru search -limit 20 <query>
 koru export <document-id> [out-dir] --overwrite
 koru ocr --lang tur+eng --max-pages 1 --otsu <pdf>
+koru doctor --full --repair-derived --prune-orphans
+koru backup create ./backup.tar.gz --mode archive
+koru backup restore ./backup.tar.gz ./restored-data
 ```
 
 ## Search

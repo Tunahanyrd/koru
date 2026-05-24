@@ -40,10 +40,10 @@ func Run(args []string) error {
 		return runTag(args[1:])
 
 	case "doctor":
-		return commandNotImplemented("doctor")
+		return runDoctor(args[1:])
 
 	case "backup":
-		return commandNotImplemented("backup")
+		return runBackup(args[1:])
 
 	case "ocr":
 		return runOCR(args[1:])
@@ -74,8 +74,9 @@ Usage:
   koru tag add <document-id> <tag>
   koru tag remove <document-id> <tag>
   koru tag list <document-id>
-  koru doctor
-  koru backup <path>
+  koru doctor [--full] [--json] [--repair-derived] [--prune-orphans] [--rebuild-search] [--max-concurrency N]
+  koru backup create <path> [--mode archive|local]
+  koru backup restore <backup-path> <target-data-dir> [--force]
   koru ocr [flags] <pdf>
 
 List flags:
@@ -89,6 +90,24 @@ List flags:
 Search flags:
   --limit int
         Maximum search results to show (default 20)
+
+Doctor flags:
+  --full
+        Run SHA-256 file hash checks
+  --repair-derived
+        Queue OCR rebuilds for missing derived data
+  --prune-orphans
+        Delete orphan files that are old enough to prune safely
+  --rebuild-search
+        Rebuild the search index
+  --json
+        Print JSON report
+
+Backup flags:
+  --mode archive|local
+        Backup mode (default "archive")
+  --force
+        Replace a non-empty target directory during backup restore
 
 OCR flags:
   --lang string
