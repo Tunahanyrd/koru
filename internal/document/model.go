@@ -60,3 +60,20 @@ type DerivedBlob struct {
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }
+
+type BoardNode struct {
+	BoardName  string  `json:"board_name"`
+	DocumentID int64   `json:"document_id"`
+	X          float64 `json:"x"`
+	Y          float64 `json:"y"`
+	Pinned     bool    `json:"pinned"`
+}
+
+type DocumentLink struct {
+	ID               int64  `json:"id"`
+	SourceDocumentID int64  `json:"source_document_id"`
+	TargetDocumentID int64  `json:"target_document_id"`
+	Description      string `json:"description,omitempty"`
+	CreatedAt        string `json:"created_at"`
+}
+

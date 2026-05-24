@@ -93,4 +93,23 @@ CREATE TABLE IF NOT EXISTS settings (
     updated_at TEXT NOT NULL
 );
 
+-- Represents an explicit user-drawn connection between two documents
+CREATE TABLE IF NOT EXISTS document_links (
+    id INTEGER PRIMARY KEY,
+    source_document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    target_document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    description TEXT, -- e.g., "receipt for", "replies to"
+    created_at TEXT NOT NULL,
+    UNIQUE(source_document_id, target_document_id)
+);
+
+-- Represents visual spatial positions on a named board canvas
+CREATE TABLE IF NOT EXISTS board_nodes (
+    board_name TEXT NOT NULL,
+    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    x REAL NOT NULL DEFAULT 0.0,
+    y REAL NOT NULL DEFAULT 0.0,
+    pinned INTEGER NOT NULL DEFAULT 0, -- boolean
+    PRIMARY KEY (board_name, document_id)
+);
 `

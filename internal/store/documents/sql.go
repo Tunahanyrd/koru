@@ -228,3 +228,54 @@ JOIN blobs b ON b.id = d.blob_id
 LEFT JOIN derived_blobs db ON db.document_id = d.id AND db.kind = 'ocr_text'
 WHERE d.deleted_at IS NULL;
 `
+
+// GRAPH
+const listGraphNodesSQL = `
+SELECT ` + selectDocumentColumnsFromDSQL + `,
+	COALESCE(
+		(SELECT GROUP_CONCAT(t2.name, ',') FROM (
+			SELECT t.name FROM document_tags dt2
+			JOIN tags t ON t.id = dt2.tag_id
+			WHERE dt2.document_id = d.id
+			ORDER BY t.name
+		) t2),
+	'') AS tag_names,
+	COALESCE(bn.x, 0.0) AS x,
+	COALESCE(bn.y, 0.0) AS y,
+	COALESCE(bn.pinned, 0) AS pinned
+FROM documents d
+LEFT JOIN board_nodes bn ON bn.document_id = d.id AND bn.board_name = 'main'
+WHERE d.deleted_at IS NULL
+ORDER BY d.id ASC;
+`
+
+const listSharedTagGraphEdgesSQL = `
+SELECT
+	dt1.document_id AS from_document_id,
+	dt2.document_id AS to_document_id,
+	COALESCE(
+		(SELECT GROUP_CONCAT(tag_names.name, ',') FROM (
+			SELECT t2.name
+			FROM document_tags a
+			JOIN document_tags b ON b.tag_id = a.tag_id
+			JOIN tags t2 ON t2.id = a.tag_id
+			JOIN documents da ON da.id = a.document_id
+			JOIN documents db ON db.id = b.document_id
+			WHERE a.document_id = dt1.document_id
+				AND b.document_id = dt2.document_id
+				AND a.document_id < b.document_id
+				AND da.deleted_at IS NULL
+				AND db.deleted_at IS NULL
+			ORDER BY t2.name
+		) tag_names),
+	'') AS shared_tags
+FROM document_tags dt1
+JOIN document_tags dt2 ON dt2.tag_id = dt1.tag_id
+JOIN documents d1 ON d1.id = dt1.document_id
+JOIN documents d2 ON d2.id = dt2.document_id
+WHERE dt1.document_id < dt2.document_id
+	AND d1.deleted_at IS NULL
+	AND d2.deleted_at IS NULL
+GROUP BY dt1.document_id, dt2.document_id
+ORDER BY dt1.document_id ASC, dt2.document_id ASC;
+`
