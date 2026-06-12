@@ -10,28 +10,43 @@ internal/app
   CLI command wiring
 
 internal/document
-  import/export, soft delete/restore, tags, and document domain types
+  import/export, soft delete/restore, tags, derived data references,
+  graph DTOs, and document domain types
 
 internal/blob
-  filesystem blob storage, zstd compression, extraction, hash checks
+  filesystem blob storage, zstd compression, extraction, path layout,
+  and hash checks
 
 internal/store
-  SQLite open/init, schema, and persistence package root
+  SQLite open/init, schema, settings, timestamp encoding, and persistence
+  package root
 
 internal/store/documents
-  document repository
+  document repository, derived blob metadata, document graph queries,
+  and index rebuild helpers
 
 internal/store/tags
   tag repository
+
+internal/store/jobs
+  background job repository
 
 internal/search
   SQLite FTS5 index boundary
 
 internal/ocr
-  PDF text extraction, PDFium rendering, Otsu preprocessing, Tesseract adapter
+  PDF text extraction, PDFium rendering, Otsu preprocessing, and
+  Tesseract adapter
 
 internal/job
-  background job model, not yet wired
+  background worker loop for queued OCR jobs
+
+internal/doctor
+  storage diagnostics, derived-data checks, orphan reporting, and
+  explicit repair actions
+
+internal/backup
+  local backup creation and restore flows
 ```
 
 ## Data Directory
@@ -45,24 +60,31 @@ Default local data directory:
     ab/
       cd/
         <source_sha256>.blob
+  derived/
+    ocr/
+      ab/
+        cd/
+          <ocr_text_sha256>.blob
   tmp/
 ```
 
-Planned derived data directories:
+Planned or optional data areas:
 
 ```text
-derived/
-  ocr/
+backups/
+  local backup targets chosen by the user
+
+future derived data:
   thumbnails/
   previews/
-backups/
 ```
 
 ## Source Of Truth
 
 - Original document bytes are the source of truth.
 - The blob file is the stored representation of those bytes.
-- SQLite metadata describes blobs and documents.
+- SQLite metadata describes blobs, documents, tags, jobs, derived blobs, graph
+  links, and board positions.
 - OCR text, thumbnails, previews, search rows, and jobs are derived or
   operational data.
 
@@ -83,9 +105,35 @@ Current flow:
    - insert or reuse the blob row by `source_sha256`
    - pick a unique document display name
    - insert the document row
-11. Index document metadata and text-like file contents in `document_fts`.
+   - attach any provided tag IDs
+11. If the imported file is a PDF or image, mark the document as `processing`
+    and queue an OCR job.
+12. Otherwise, index document metadata and text-like file contents in
+    `document_fts`.
 
-OCR is not part of the default import path yet.
+OCR is asynchronous for PDF and image imports. The import command creates a
+queued OCR job, and `koru work` processes that job later.
+
+Known gap: OCR job creation currently happens after the document import
+transaction. If job creation fails, the document row may already exist while the
+caller receives an import error.
+
+## OCR And Job Flow
+
+1. `koru import` creates a queued OCR job for PDF and image documents.
+2. `koru work` starts one or more worker goroutines based on the
+   `active_workers` setting.
+3. A worker acquires the next queued OCR job.
+4. The original document is extracted from blob storage into a temporary file.
+5. The OCR service extracts text with PDFium/Tesseract.
+6. OCR text is compressed and stored under `derived/ocr/`.
+7. Derived blob metadata is saved in SQLite.
+8. The FTS index is updated with OCR text and current tags.
+9. The job is marked `done` and the document status becomes `ready`.
+
+Failed OCR jobs are retried up to three attempts. During retries, the document
+stays in `processing`; after the final failure, the job becomes `failed` and the
+document status becomes `failed`.
 
 ## Export Flow
 
@@ -111,9 +159,9 @@ Deletion is currently soft delete:
 4. `koru list --all` includes both active and deleted documents.
 5. `koru restore <document-id>` clears `deleted_at`.
 
-Blob files are not removed during soft delete. Physical cleanup should be part
-of a later doctor/prune workflow, because several document records can point to
-the same blob.
+Blob files are not removed during soft delete because several document records
+can point to the same physical blob. Physical cleanup is handled by explicit
+health-check repair modes, especially `koru doctor --prune-orphans`.
 
 ## Tags
 
@@ -127,12 +175,48 @@ document_tags
 The CLI can add, remove, and list document tags. List can filter by tag, and
 tag changes update the FTS tag column for already-indexed documents.
 
+## Graph And Boards
+
+Koru models document relationships and board positions in SQLite:
+
+```text
+document_links
+board_nodes
+```
+
+Current graph output can include document nodes, board positions, tags, explicit
+links, and implicit shared-tag edges. This is the storage shape for the planned
+visual board interface.
+
+## Doctor And Repair
+
+`koru doctor` is the storage health check. It can verify metadata consistency,
+file presence, file sizes, stored hashes during full scans, orphan files,
+derived data, and stuck jobs.
+
+Repair actions are explicit:
+
+```bash
+koru doctor --repair-derived
+koru doctor --prune-orphans
+koru doctor --rebuild-search
+```
+
+## Backup And Restore
+
+`koru backup create` snapshots SQLite with `VACUUM INTO`, writes a backup
+manifest, and includes stored blob and derived-data files. `koru backup restore`
+restores into a temporary directory first, validates the restored data, and then
+moves it into the target data directory.
+
 ## Database Rules
 
 - `blobs.source_sha256` is unique.
 - `documents.blob_id` points to `blobs.id`.
 - `documents.display_name` is unique among active documents.
 - `document_fts.rowid` must equal `documents.id`.
+- `document_tags` uses `(document_id, tag_id)` as its primary key.
+- `derived_blobs` is unique by `(document_id, kind)`.
 - Time values are stored as RFC3339Nano text.
 - Legacy Go time strings are still parsed for old local smoke databases.
 
@@ -142,16 +226,27 @@ The database should not point at a blob path that has not been fully written.
 Blob writes use temp files and atomic rename. Database changes happen after the
 final blob exists.
 
-Known gap: if the blob write succeeds and the DB transaction fails, an orphan
-blob file may remain. `koru doctor` should detect and optionally prune it later.
+Known gaps:
+
+- If the blob write succeeds and the DB transaction fails, an orphan blob file
+  may remain. `koru doctor` can detect it and can optionally prune it later.
+- If document import succeeds but OCR job creation fails, the document row may
+  remain without a queued OCR job. This should be tightened if OCR queuing needs
+  to be part of the same atomic import unit.
+- The backup archive currently includes blob and derived directories rather than
+  only files referenced by the database snapshot.
 
 ## Package Boundaries
 
 - `blob` knows byte storage, compression, paths, and stored object extraction.
 - `document` knows user-facing document behavior.
-- `store` knows SQLite open/init, schema, and timestamp encoding.
-- `store/documents` knows document persistence.
+- `store` knows SQLite open/init, schema, settings, and timestamp encoding.
+- `store/documents` knows document persistence and index rebuild hydration.
 - `store/tags` knows tag persistence.
+- `store/jobs` knows job persistence.
 - `search` knows FTS indexing/search, not document import.
-- `app` wires concrete implementations together.
 - `ocr` knows extraction engines, not storage policy.
+- `job` knows background job execution, not CLI parsing.
+- `doctor` knows diagnostics and explicit repair actions.
+- `backup` knows backup and restore workflows.
+- `app` wires concrete implementations together.
