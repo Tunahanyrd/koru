@@ -7,12 +7,18 @@ const (
 		RETURNING id, document_id, kind, status, attempts, last_error, created_at, updated_at;
 	`
 
-	selectNextQueuedJobSQL = `
-		SELECT id, document_id, kind, status, attempts, last_error, created_at, updated_at
-		FROM jobs
-		WHERE status = 'queued' AND kind = ?
-		ORDER BY created_at ASC
-		LIMIT 1;
+	acquireNextQueuedJobSQL = `
+		UPDATE jobs
+		SET status = 'running', updated_at = ?
+		WHERE id = (
+			SELECT id
+			FROM jobs
+			WHERE status = 'queued' AND kind = ?
+			ORDER BY created_at ASC
+			LIMIT 1
+		)
+		AND status = 'queued'
+		RETURNING id, document_id, kind, status, attempts, last_error, created_at, updated_at;
 	`
 
 	updateJobStatusSQL = `
