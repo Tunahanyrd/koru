@@ -36,33 +36,11 @@ func (r *JobRepository) CreateJob(ctx context.Context, documentID int64, kind Jo
 }
 
 func (r *JobRepository) AcquireNextJob(ctx context.Context, kind JobKind) (Job, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Job{}, err
-	}
-	defer tx.Rollback()
-
-	var j Job
-	row := tx.QueryRowContext(ctx, selectNextQueuedJobSQL, string(kind))
-	j, err = scanJob(row)
-	if err != nil {
-		return Job{}, err
-	}
-
 	now := time.Now().UTC()
 	timeStr := store.FormatDBTime(now)
-	_, err = tx.ExecContext(ctx, "UPDATE jobs SET status = 'running', updated_at = ? WHERE id = ?", timeStr, j.ID)
-	if err != nil {
-		return Job{}, err
-	}
 
-	if err := tx.Commit(); err != nil {
-		return Job{}, err
-	}
-
-	j.Status = StatusRunning
-	j.UpdatedAt = now
-	return j, nil
+	row := r.db.QueryRowContext(ctx, acquireNextQueuedJobSQL, timeStr, string(kind))
+	return scanJob(row)
 }
 
 func (r *JobRepository) UpdateJobStatus(ctx context.Context, jobID int64, status JobStatus, lastError string) error {
