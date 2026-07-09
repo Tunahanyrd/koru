@@ -8,25 +8,34 @@ import (
 
 func TestKoruLogoLayoutFitsAndCenters(t *testing.T) {
 	rect := image.Rect(12, 18, 78, 112)
-	points, stroke, ok := koruLogoLayout(rect)
+	strokePoints, fillPoints, stroke, ok := koruLogoLayout(rect)
 	if !ok {
 		t.Fatal("logo layout failed")
 	}
-	if len(points) != len(koruLogoSource) {
-		t.Fatalf("point count = %d, want %d", len(points), len(koruLogoSource))
+	if len(strokePoints) != len(koruLogoStrokeSource) {
+		t.Fatalf("stroke point count = %d, want %d", len(strokePoints), len(koruLogoStrokeSource))
+	}
+	if len(fillPoints) != len(koruLogoFillSource) {
+		t.Fatalf("fill point count = %d, want %d", len(fillPoints), len(koruLogoFillSource))
 	}
 	if stroke <= 0 {
 		t.Fatalf("stroke = %.3f, want positive", stroke)
 	}
 
 	half := stroke / 2
-	minX, maxX := points[0].X-half, points[0].X+half
-	minY, maxY := points[0].Y-half, points[0].Y+half
-	for _, point := range points[1:] {
+	minX, maxX := strokePoints[0].X-half, strokePoints[0].X+half
+	minY, maxY := strokePoints[0].Y-half, strokePoints[0].Y+half
+	for _, point := range strokePoints[1:] {
 		minX = min32(minX, point.X-half)
 		maxX = max32(maxX, point.X+half)
 		minY = min32(minY, point.Y-half)
 		maxY = max32(maxY, point.Y+half)
+	}
+	for _, point := range fillPoints {
+		minX = min32(minX, point.X)
+		maxX = max32(maxX, point.X)
+		minY = min32(minY, point.Y)
+		maxY = max32(maxY, point.Y)
 	}
 
 	if minX < float32(rect.Min.X)-0.01 || maxX > float32(rect.Max.X)+0.01 {

@@ -90,6 +90,10 @@ Usage:
 Desktop flags:
   --data-dir string
         Koru data directory (default ".koru")
+  --detach
+        Start the desktop app in the background and return immediately (default)
+  --foreground
+        Keep the desktop app attached to this terminal
 
 List flags:
   --trash

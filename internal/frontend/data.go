@@ -24,12 +24,13 @@ import (
 const defaultBoardName = "main"
 
 type Config struct {
-	DataDir      string
-	Dialogs      DialogService
-	Explorer     FileExplorer
-	Opener       FileOpener
-	Now          func() time.Time
-	ClientChrome bool
+	DataDir        string
+	Dialogs        DialogService
+	Explorer       FileExplorer
+	Opener         FileOpener
+	Now            func() time.Time
+	ClientChrome   bool
+	OnWindowClosed func(error)
 }
 
 type FileExplorer interface {
@@ -222,7 +223,7 @@ func readOCRPreview(ctx context.Context, dataDir string, repo document.Repositor
 	if err != nil {
 		return "", nil
 	}
-	return previewText(string(text), 260), nil
+	return previewText(string(text), 1200), nil
 }
 
 func readSearchPreview(ctx context.Context, db *sql.DB, documentID int64) (string, error) {
@@ -241,7 +242,7 @@ func readSearchPreview(ctx context.Context, db *sql.DB, documentID int64) (strin
 	if !textContent.Valid {
 		return "", nil
 	}
-	return previewText(textContent.String, 320), nil
+	return previewText(textContent.String, 900), nil
 }
 
 func previewText(value string, limit int) string {

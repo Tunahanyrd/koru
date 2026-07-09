@@ -46,7 +46,11 @@ func Run(ctx context.Context, cfg Config) error {
 			options = append(options, app.Decorated(false))
 		}
 		window.Option(options...)
-		errCh <- runWindow(ctx, window, cfg)
+		err := runWindow(ctx, window, cfg)
+		if cfg.OnWindowClosed != nil {
+			cfg.OnWindowClosed(err)
+		}
+		errCh <- err
 	}()
 	app.Main()
 	return <-errCh
@@ -232,6 +236,21 @@ func (m *model) handleInput(ctx context.Context, window *app.Window, gtx layout.
 			return m.controller.OpenBackupDirectory(ctx)
 		})
 	}
+	if m.aboutGitHub.Clicked(gtx) {
+		m.startControllerAction(ctx, window, "opening GitHub", false, func(ctx context.Context) (string, error) {
+			return m.controller.OpenExternal(ctx, "https://github.com/tunahanyrd")
+		})
+	}
+	if m.aboutLinkedIn.Clicked(gtx) {
+		m.startControllerAction(ctx, window, "opening LinkedIn", false, func(ctx context.Context) (string, error) {
+			return m.controller.OpenExternal(ctx, "https://www.linkedin.com/in/tunahanyrd")
+		})
+	}
+	if m.aboutInstagram.Clicked(gtx) {
+		m.startControllerAction(ctx, window, "opening Instagram", false, func(ctx context.Context) (string, error) {
+			return m.controller.OpenExternal(ctx, "https://www.instagram.com/btdrws")
+		})
+	}
 	if m.activeNav == navBackups {
 		for _, backup := range m.snapshot.Backups {
 			if click := m.backupDel[backup.Path]; click != nil && click.Clicked(gtx) {
@@ -401,6 +420,10 @@ func (m *model) handleDirectionalKey(mods key.Modifiers, dx, dy int) {
 }
 
 func (m *model) handleBoardPointer(ctx context.Context, window *app.Window, gtx layout.Context) {
+	if m.activeNav != navBoard {
+		m.board.Drag = dragState{}
+		return
+	}
 	for {
 		ev, ok := gtx.Event(pointer.Filter{
 			Target:  &m.boardTag,
@@ -418,6 +441,9 @@ func (m *model) handleBoardPointer(ctx context.Context, window *app.Window, gtx 
 		screen := image.Pt(int(pointerEvent.Position.X), int(pointerEvent.Position.Y))
 		switch pointerEvent.Kind {
 		case pointer.Press:
+			if !m.boardPointerInside(screen) {
+				continue
+			}
 			boardPoint := m.screenToBoard(screen)
 			id, ok := hitboxAt(hitboxesFromNodes(m.lastNodes), boardPoint)
 			if !ok {
@@ -469,6 +495,9 @@ func (m *model) handleBoardPointer(ctx context.Context, window *app.Window, gtx 
 				}
 			}
 		case pointer.Scroll:
+			if !m.boardPointerInside(screen) {
+				continue
+			}
 			if pointerEvent.Modifiers.Contain(key.ModCtrl) {
 				if pointerEvent.Scroll.Y > 0 {
 					m.zoomBy(1 / 1.08)
@@ -696,12 +725,16 @@ func (m *model) handleTrashTableInput(ctx context.Context, window *app.Window, g
 	for _, card := range m.snapshot.Trash {
 		id := card.Document.ID
 		if click := m.trashRows[id]; click != nil && click.Clicked(gtx) {
+			m.selected = id
 			m.status = fmt.Sprintf("trashed document %d: %s", id, card.Document.DisplayName)
 		}
 		if click := m.trashRestore[id]; click != nil && click.Clicked(gtx) {
 			m.startControllerAction(ctx, window, "restoring document", true, func(ctx context.Context) (string, error) {
 				return m.controller.RestoreDocument(ctx, id)
 			})
+		}
+		if click := m.trashDelete[id]; click != nil && click.Clicked(gtx) {
+			m.openPermanentDeleteConfirm(id)
 		}
 	}
 }
@@ -1040,6 +1073,7 @@ func (m *model) removeTagValue(ctx context.Context, window *app.Window, value st
 
 func (m *model) openDeleteConfirm() {
 	m.confirm.DeleteOpen = true
+	m.confirm.PermanentDeleteOpen = false
 	m.confirm.BackupDeleteOpen = false
 	m.confirm.MoveDataOpen = false
 	m.confirm.DocumentID = m.selected
@@ -1055,12 +1089,34 @@ func (m *model) openDeleteConfirm() {
 	m.status = fmt.Sprintf("confirm delete document %d", m.selected)
 }
 
+func (m *model) openPermanentDeleteConfirm(documentID int64) {
+	if documentID <= 0 {
+		return
+	}
+	m.confirm.DeleteOpen = false
+	m.confirm.PermanentDeleteOpen = true
+	m.confirm.BackupDeleteOpen = false
+	m.confirm.MoveDataOpen = false
+	m.confirm.DocumentID = documentID
+	m.confirm.BackupPath = ""
+	m.confirm.MoveTarget = ""
+	m.commandOpen = false
+	m.commandHelp = false
+	m.errText = ""
+	if card, ok := m.trashCardByID(documentID); ok {
+		m.status = "confirm permanent delete " + card.Document.DisplayName
+		return
+	}
+	m.status = fmt.Sprintf("confirm permanent delete document %d", documentID)
+}
+
 func (m *model) openBackupDeleteConfirm(path string) {
 	path = strings.TrimSpace(path)
 	if path == "" {
 		return
 	}
 	m.confirm.DeleteOpen = false
+	m.confirm.PermanentDeleteOpen = false
 	m.confirm.BackupDeleteOpen = true
 	m.confirm.MoveDataOpen = false
 	m.confirm.DocumentID = 0
@@ -1074,6 +1130,7 @@ func (m *model) openBackupDeleteConfirm(path string) {
 
 func (m *model) openMoveDataDirectoryConfirm(targetDir string) {
 	m.confirm.DeleteOpen = false
+	m.confirm.PermanentDeleteOpen = false
 	m.confirm.BackupDeleteOpen = false
 	m.confirm.MoveDataOpen = true
 	m.confirm.DocumentID = 0
@@ -1086,7 +1143,7 @@ func (m *model) openMoveDataDirectoryConfirm(targetDir string) {
 }
 
 func (m *model) handleConfirmInput(ctx context.Context, window *app.Window, gtx layout.Context) bool {
-	if !m.confirm.DeleteOpen && !m.confirm.BackupDeleteOpen && !m.confirm.MoveDataOpen {
+	if !m.confirm.DeleteOpen && !m.confirm.PermanentDeleteOpen && !m.confirm.BackupDeleteOpen && !m.confirm.MoveDataOpen {
 		return false
 	}
 	for {
@@ -1129,12 +1186,15 @@ func (m *model) handleConfirmInput(ctx context.Context, window *app.Window, gtx 
 func (m *model) cancelConfirm() {
 	if m.confirm.MoveDataOpen {
 		m.status = "data directory move canceled"
+	} else if m.confirm.PermanentDeleteOpen {
+		m.status = "permanent delete canceled"
 	} else if m.confirm.BackupDeleteOpen {
 		m.status = "backup delete canceled"
 	} else {
 		m.status = "delete canceled"
 	}
 	m.confirm.DeleteOpen = false
+	m.confirm.PermanentDeleteOpen = false
 	m.confirm.BackupDeleteOpen = false
 	m.confirm.MoveDataOpen = false
 	m.confirm.DocumentID = 0
@@ -1146,6 +1206,7 @@ func (m *model) confirmAction(ctx context.Context, window *app.Window) {
 	if m.confirm.MoveDataOpen {
 		targetDir := m.confirm.MoveTarget
 		m.confirm.DeleteOpen = false
+		m.confirm.PermanentDeleteOpen = false
 		m.confirm.BackupDeleteOpen = false
 		m.confirm.MoveDataOpen = false
 		m.confirm.DocumentID = 0
@@ -1157,6 +1218,7 @@ func (m *model) confirmAction(ctx context.Context, window *app.Window) {
 	if m.confirm.BackupDeleteOpen {
 		backupPath := m.confirm.BackupPath
 		m.confirm.DeleteOpen = false
+		m.confirm.PermanentDeleteOpen = false
 		m.confirm.BackupDeleteOpen = false
 		m.confirm.MoveDataOpen = false
 		m.confirm.DocumentID = 0
@@ -1176,12 +1238,20 @@ func (m *model) confirmAction(ctx context.Context, window *app.Window) {
 		return
 	}
 	documentID := m.confirm.DocumentID
+	permanent := m.confirm.PermanentDeleteOpen
 	m.confirm.DeleteOpen = false
+	m.confirm.PermanentDeleteOpen = false
 	m.confirm.BackupDeleteOpen = false
 	m.confirm.MoveDataOpen = false
 	m.confirm.DocumentID = 0
 	m.confirm.BackupPath = ""
 	m.confirm.MoveTarget = ""
+	if permanent {
+		m.startControllerAction(ctx, window, "permanently deleting document", true, func(ctx context.Context) (string, error) {
+			return m.controller.PermanentlyDeleteDocument(ctx, documentID)
+		})
+		return
+	}
 	m.startControllerAction(ctx, window, "deleting document", true, func(ctx context.Context) (string, error) {
 		return m.controller.DeleteDocumentConfirmed(ctx, documentID)
 	})
@@ -1449,6 +1519,15 @@ func (m *model) cardByID(documentID int64) (DocumentCard, bool) {
 	return DocumentCard{}, false
 }
 
+func (m *model) trashCardByID(documentID int64) (DocumentCard, bool) {
+	for _, card := range m.snapshot.Trash {
+		if card.Document.ID == documentID {
+			return card, true
+		}
+	}
+	return DocumentCard{}, false
+}
+
 func (m *model) layout(gtx layout.Context) layout.Dimensions {
 	fillRect(gtx, image.Rectangle{Max: gtx.Constraints.Max}, palette.appBg)
 	m.addFileDropTarget(gtx, image.Rectangle{Max: gtx.Constraints.Max})
@@ -1472,7 +1551,7 @@ func (m *model) layout(gtx layout.Context) layout.Dimensions {
 	if m.moveDialog.Open {
 		m.layoutMoveDataDialogOverlay(gtx)
 	}
-	if m.confirm.DeleteOpen || m.confirm.BackupDeleteOpen || m.confirm.MoveDataOpen {
+	if m.confirm.DeleteOpen || m.confirm.PermanentDeleteOpen || m.confirm.BackupDeleteOpen || m.confirm.MoveDataOpen {
 		m.layoutDeleteConfirmOverlay(gtx)
 	}
 	if m.tagDialog.Open {
@@ -1651,7 +1730,8 @@ func (m *model) layoutClientChrome(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				size := image.Pt(gtx.Constraints.Max.X, m.ui(28))
-				drawKoruLogo(gtx, image.Rect(0, m.ui(3), m.ui(18), m.ui(25)), palette.sidebarText)
+				rect := image.Rectangle{Max: size}
+				leftCenterLabelAt(gtx, m.theme, rect, 0, "Koru", unit.Sp(13), palette.sidebarText)
 				return layout.Dimensions{Size: size}
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -1707,19 +1787,9 @@ func (m *model) layoutSidebar(gtx layout.Context) layout.Dimensions {
 	return layout.UniformInset(unit.Dp(18)).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						size := image.Pt(m.ui(54), m.ui(78))
-						drawKoruLogo(gtx, image.Rectangle{Max: size}, palette.sidebarText)
-						return layout.Dimensions{Size: size}
-					}),
-					layout.Rigid(layout.Spacer{Width: unit.Dp(12)}.Layout),
-					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-						return clippedLabel(gtx, m.theme, "document board", unit.Sp(12), palette.sidebarMuted, 2)
-					}),
-				)
+				return m.layoutSidebarBrand(gtx)
 			}),
-			layout.Rigid(layout.Spacer{Height: unit.Dp(26)}.Layout),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(28)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				children := make([]layout.FlexChild, 0, len(navItems))
 				for _, item := range navItems {
@@ -1752,20 +1822,30 @@ func (m *model) layoutSidebar(gtx layout.Context) layout.Dimensions {
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				return layout.Dimensions{Size: gtx.Constraints.Min}
 			}),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				status := "Backend connected"
-				col := palette.sidebarMuted
-				if m.errText != "" {
-					status = "Backend error"
-					col = palette.dangerSoft
-				}
-				rect := image.Rectangle{Max: image.Pt(gtx.Constraints.Max.X, m.ui(34))}
-				fillRRect(gtx, rect, 8, palette.sidebarAlt)
-				leftCenterLabelAt(gtx, m.theme, rect, m.ui(12), status, unit.Sp(12), col)
-				return layout.Dimensions{Size: rect.Max}
-			}),
 		)
 	})
+}
+
+func (m *model) layoutSidebarBrand(gtx layout.Context) layout.Dimensions {
+	logoSize := image.Pt(m.ui(58), m.ui(58))
+	return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			drawKoruLogo(gtx, image.Rectangle{Max: logoSize}, palette.sidebarText)
+			return layout.Dimensions{Size: logoSize}
+		}),
+		layout.Rigid(layout.Spacer{Width: unit.Dp(14)}.Layout),
+		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return label(gtx, m.theme, "Koru", unit.Sp(24), palette.sidebarText)
+				}),
+				layout.Rigid(layout.Spacer{Height: unit.Dp(4)}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return clippedLabel(gtx, m.theme, "local-first document board", unit.Sp(11), palette.sidebarMuted, 2)
+				}),
+			)
+		}),
+	)
 }
 
 func (m *model) layoutStats(gtx layout.Context) layout.Dimensions {
@@ -1979,9 +2059,10 @@ func (m *model) dangerButton(gtx layout.Context, click *widget.Clickable, text s
 func (m *model) layoutBoard(gtx layout.Context) layout.Dimensions {
 	rect := image.Rectangle{Max: gtx.Constraints.Max}
 	m.canvasRect = rect
+	m.boardControlRect = m.boardControlsRect(rect)
 	fillRect(gtx, rect, palette.canvas)
 	m.drawDotGrid(gtx, rect)
-	m.addBoardInput(gtx, rect)
+	m.addBoardInput(gtx, rect, m.boardControlRect)
 
 	visible := m.visibleDocuments()
 	if len(visible) == 0 {
@@ -2026,22 +2107,12 @@ func (m *model) layoutBoardControls(gtx layout.Context, rect image.Rectangle) {
 	if rect.Empty() {
 		return
 	}
-	panelW := m.ui(258)
-	panelH := m.ui(56)
-	margin := m.ui(22)
-	x := rect.Max.X - panelW - margin
-	y := rect.Max.Y - panelH - margin
-	if x < rect.Min.X+margin {
-		x = rect.Min.X + margin
-	}
-	if y < rect.Min.Y+margin {
-		y = rect.Min.Y + margin
-	}
+	panel := m.boardControlsRect(rect)
 
-	defer op.Offset(image.Pt(x, y)).Push(gtx.Ops).Pop()
-	size := image.Pt(panelW, panelH)
+	defer op.Offset(panel.Min).Push(gtx.Ops).Pop()
+	size := panel.Size()
 	gtx.Constraints = layout.Exact(size)
-	shadow := image.Rect(m.ui(2), m.ui(3), panelW+m.ui(2), panelH+m.ui(3))
+	shadow := image.Rect(m.ui(2), m.ui(3), size.X+m.ui(2), size.Y+m.ui(3))
 	fillRRect(gtx, shadow, 12, palette.shadow)
 	fillRRect(gtx, image.Rectangle{Max: size}, 12, palette.panel)
 	strokeRRect(gtx, image.Rectangle{Max: size}, 12, 1, palette.border)
@@ -2068,6 +2139,24 @@ func (m *model) layoutBoardControls(gtx layout.Context, rect image.Rectangle) {
 	})
 }
 
+func (m *model) boardControlsRect(rect image.Rectangle) image.Rectangle {
+	if rect.Empty() {
+		return image.Rectangle{}
+	}
+	panelW := m.ui(258)
+	panelH := m.ui(56)
+	margin := m.ui(22)
+	x := rect.Max.X - panelW - margin
+	y := rect.Max.Y - panelH - margin
+	if x < rect.Min.X+margin {
+		x = rect.Min.X + margin
+	}
+	if y < rect.Min.Y+margin {
+		y = rect.Min.Y + margin
+	}
+	return image.Rect(x, y, x+panelW, y+panelH)
+}
+
 func (m *model) floatingValuePill(gtx layout.Context, text string, width int) layout.Dimensions {
 	size := image.Pt(m.ui(width), m.ui(40))
 	gtx.Constraints = layout.Exact(size)
@@ -2078,7 +2167,16 @@ func (m *model) floatingValuePill(gtx layout.Context, text string, width int) la
 	return layout.Dimensions{Size: size}
 }
 
-func (m *model) addBoardInput(gtx layout.Context, rect image.Rectangle) {
+func (m *model) addBoardInput(gtx layout.Context, rect, exclude image.Rectangle) {
+	for _, area := range boardInputAreas(rect, exclude) {
+		m.addBoardInputArea(gtx, area)
+	}
+}
+
+func (m *model) addBoardInputArea(gtx layout.Context, rect image.Rectangle) {
+	if rect.Empty() {
+		return
+	}
 	stack := clip.Rect(rect).Push(gtx.Ops)
 	event.Op(gtx.Ops, &m.boardTag)
 	if m.board.Drag.Active {
@@ -2087,6 +2185,27 @@ func (m *model) addBoardInput(gtx layout.Context, rect image.Rectangle) {
 		pointer.CursorGrab.Add(gtx.Ops)
 	}
 	stack.Pop()
+}
+
+func boardInputAreas(rect, exclude image.Rectangle) []image.Rectangle {
+	if rect.Empty() {
+		return nil
+	}
+	exclude = exclude.Intersect(rect)
+	if exclude.Empty() {
+		return []image.Rectangle{rect}
+	}
+	areas := make([]image.Rectangle, 0, 4)
+	add := func(area image.Rectangle) {
+		if !area.Empty() {
+			areas = append(areas, area)
+		}
+	}
+	add(image.Rect(rect.Min.X, rect.Min.Y, rect.Max.X, exclude.Min.Y))
+	add(image.Rect(rect.Min.X, exclude.Max.Y, rect.Max.X, rect.Max.Y))
+	add(image.Rect(rect.Min.X, exclude.Min.Y, exclude.Min.X, exclude.Max.Y))
+	add(image.Rect(exclude.Max.X, exclude.Min.Y, rect.Max.X, exclude.Max.Y))
+	return areas
 }
 
 func (m *model) layoutContent(gtx layout.Context) layout.Dimensions {
@@ -2101,9 +2220,138 @@ func (m *model) layoutContent(gtx layout.Context) layout.Dimensions {
 		return m.layoutBackupRestore(gtx)
 	case navSettings:
 		return m.layoutSettings(gtx)
+	case navAbout:
+		return m.layoutAbout(gtx)
 	default:
 		return m.layoutBoard(gtx)
 	}
+}
+
+func (m *model) layoutAbout(gtx layout.Context) layout.Dimensions {
+	root := image.Rectangle{Max: gtx.Constraints.Max}
+	fillRect(gtx, root, palette.canvas)
+
+	return layout.Inset{Top: unit.Dp(34), Bottom: unit.Dp(28), Left: unit.Dp(36), Right: unit.Dp(36)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		width := gtx.Constraints.Max.X
+		if maxWidth := m.ui(860); width > maxWidth {
+			width = maxWidth
+		}
+		gtx.Constraints.Max.X = width
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						size := image.Pt(m.ui(76), m.ui(76))
+						drawKoruLogo(gtx, image.Rectangle{Max: size}, palette.accent)
+						return layout.Dimensions{Size: size}
+					}),
+					layout.Rigid(layout.Spacer{Width: unit.Dp(18)}.Layout),
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return label(gtx, m.theme, "Koru", unit.Sp(28), palette.text)
+							}),
+							layout.Rigid(layout.Spacer{Height: unit.Dp(4)}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return label(gtx, m.theme, "local-first document board", unit.Sp(15), palette.muted)
+							}),
+						)
+					}),
+				)
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(28)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return m.aboutPanel(gtx)
+			}),
+		)
+	})
+}
+
+func (m *model) aboutPanel(gtx layout.Context) layout.Dimensions {
+	size := image.Pt(gtx.Constraints.Max.X, m.ui(346))
+	gtx.Constraints = layout.Exact(size)
+	rect := image.Rectangle{Max: size}
+	fillRRect(gtx, rect, 10, palette.panel)
+	strokeRRect(gtx, rect, 10, 1, palette.border)
+
+	layout.UniformInset(unit.Dp(22)).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return label(gtx, m.theme, "About", unit.Sp(20), palette.text)
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(8)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return clippedLabel(gtx, m.theme, "Koru keeps personal documents searchable, taggable, recoverable, and local. The desktop app is built around a separate board surface for visual document placement.", unit.Sp(14), palette.muted, 3)
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(24)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return m.aboutFactRow(gtx, "Developer", "tunahanyrd")
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(10)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return m.aboutFactRow(gtx, "GitHub", "github.com/tunahanyrd")
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(10)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return m.aboutFactRow(gtx, "LinkedIn", "linkedin.com/in/tunahanyrd")
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(10)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return m.aboutFactRow(gtx, "Logo", "vector artwork by Instagram @btdrws")
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(24)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return m.aboutLinkButton(gtx, &m.aboutGitHub, "Open GitHub", 132)
+					}),
+					layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return m.aboutLinkButton(gtx, &m.aboutLinkedIn, "Open LinkedIn", 146)
+					}),
+					layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return m.aboutLinkButton(gtx, &m.aboutInstagram, "Open Instagram", 158)
+					}),
+				)
+			}),
+		)
+	})
+	return layout.Dimensions{Size: size}
+}
+
+func (m *model) aboutFactRow(gtx layout.Context, key, value string) layout.Dimensions {
+	return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			width := m.ui(112)
+			gtx.Constraints.Min.X = width
+			gtx.Constraints.Max.X = width
+			return label(gtx, m.theme, key, unit.Sp(13), palette.muted)
+		}),
+		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			return clippedLabel(gtx, m.theme, value, unit.Sp(14), palette.text, 1)
+		}),
+	)
+}
+
+func (m *model) aboutLinkButton(gtx layout.Context, click *widget.Clickable, text string, width int) layout.Dimensions {
+	return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		size := image.Pt(m.ui(width), m.ui(42))
+		gtx.Constraints = layout.Exact(size)
+		rect := image.Rectangle{Max: size}
+		bg := palette.panelAlt
+		border := palette.border
+		if click.Pressed() {
+			bg = palette.accentSoft
+			border = palette.borderStrong
+		} else if click.Hovered() {
+			bg = palette.cardSelected
+		}
+		fillRRect(gtx, rect, 8, bg)
+		strokeRRect(gtx, rect, 8, 1, border)
+		centerLabelAt(gtx, m.theme, rect, text, unit.Sp(14), palette.text)
+		return layout.Dimensions{Size: size}
+	})
 }
 
 func (m *model) layoutDocumentList(gtx layout.Context) layout.Dimensions {
@@ -2170,7 +2418,7 @@ func (m *model) trashTableHeader(gtx layout.Context) layout.Dimensions {
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.X = m.ui(94)
-				gtx.Constraints.Max.X = m.ui(94)
+				gtx.Constraints.Max.X = m.ui(174)
 				return layout.Dimensions{Size: gtx.Constraints.Min}
 			}),
 		)
@@ -2227,6 +2475,10 @@ func (m *model) trashTableRow(gtx layout.Context, card DocumentCard) layout.Dime
 			layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return m.toolbarButton(gtx, m.trashRestore[card.Document.ID], "Restore", 84, false, true)
+			}),
+			layout.Rigid(layout.Spacer{Width: unit.Dp(8)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return m.dangerButton(gtx, m.trashDelete[card.Document.ID], "Delete", 76, true)
 			}),
 		)
 	})
@@ -2631,19 +2883,26 @@ func (m *model) boardScreenScaleValue() float32 {
 	return m.boardZoomValue() * m.deviceDPScaleValue()
 }
 
+func (m *model) boardPointerInside(p image.Point) bool {
+	if m.canvasRect.Empty() || !p.In(m.canvasRect) {
+		return false
+	}
+	return !p.In(m.boardControlRect)
+}
+
 func (m *model) boardToScreen(p image.Point) image.Point {
 	scale := m.boardScreenScaleValue()
 	return image.Pt(
-		int((float32(p.X)-m.board.ViewportX)*scale),
-		int((float32(p.Y)-m.board.ViewportY)*scale),
+		m.canvasRect.Min.X+int((float32(p.X)-m.board.ViewportX)*scale),
+		m.canvasRect.Min.Y+int((float32(p.Y)-m.board.ViewportY)*scale),
 	)
 }
 
 func (m *model) screenToBoard(p image.Point) image.Point {
 	scale := m.boardScreenScaleValue()
 	return image.Pt(
-		int(float32(p.X)/scale+m.board.ViewportX),
-		int(float32(p.Y)/scale+m.board.ViewportY),
+		int(float32(p.X-m.canvasRect.Min.X)/scale+m.board.ViewportX),
+		int(float32(p.Y-m.canvasRect.Min.Y)/scale+m.board.ViewportY),
 	)
 }
 
@@ -2812,6 +3071,8 @@ func (m *model) layoutDeleteConfirmOverlay(gtx layout.Context) layout.Dimensions
 	height := m.ui(204)
 	if m.confirm.MoveDataOpen {
 		height = m.ui(232)
+	} else if m.confirm.PermanentDeleteOpen {
+		height = m.ui(246)
 	} else if m.confirm.BackupDeleteOpen {
 		height = m.ui(224)
 	}
@@ -2837,6 +3098,14 @@ func (m *model) layoutDeleteConfirmOverlay(gtx layout.Context) layout.Dimensions
 		subject = filepath.Base(m.confirm.BackupPath)
 		description = "This permanently removes the selected backup file. Documents in the current workspace are not changed."
 		confirmText = "Delete archive"
+	} else if m.confirm.PermanentDeleteOpen {
+		title = "Permanently delete?"
+		description = "This removes the trash record and its document metadata. Shared blob files are left for doctor/prune cleanup."
+		confirmText = "Delete forever"
+		card, ok := m.trashCardByID(m.confirm.DocumentID)
+		if ok && card.Document.DisplayName != "" {
+			subject = card.Document.DisplayName
+		}
 	} else {
 		card, ok := m.cardByID(m.confirm.DocumentID)
 		if ok && card.Document.DisplayName != "" {
@@ -2876,7 +3145,10 @@ func (m *model) layoutDeleteConfirmOverlay(gtx layout.Context) layout.Dimensions
 						if m.confirm.BackupDeleteOpen {
 							width = 122
 						}
-						if m.confirm.DeleteOpen || m.confirm.BackupDeleteOpen {
+						if m.confirm.PermanentDeleteOpen {
+							width = 132
+						}
+						if m.confirm.DeleteOpen || m.confirm.PermanentDeleteOpen || m.confirm.BackupDeleteOpen {
 							return m.dangerButton(gtx, &m.confirm.Confirm, confirmText, width, true)
 						}
 						return m.toolbarButton(gtx, &m.confirm.Confirm, confirmText, width, true, true)
@@ -3452,7 +3724,7 @@ func (m *model) layoutInspector(gtx layout.Context) layout.Dimensions {
 }
 
 func (m *model) layoutInspectorPreview(gtx layout.Context, card DocumentCard) layout.Dimensions {
-	height := m.ui(210)
+	height := m.ui(252)
 	size := image.Pt(gtx.Constraints.Max.X, height)
 	gtx.Constraints = layout.Exact(size)
 	rect := image.Rectangle{Max: size}
@@ -3460,7 +3732,7 @@ func (m *model) layoutInspectorPreview(gtx layout.Context, card DocumentCard) la
 	strokeRRect(gtx, rect, 12, 1, palette.border)
 	layout.UniformInset(unit.Dp(16)).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		accent := mimeAccent(card.Document.MimeType)
-		preview := inspectorPreviewText(card)
+		previewTitle, previewSource, preview := inspectorPreviewContent(card)
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
@@ -3475,41 +3747,51 @@ func (m *model) layoutInspectorPreview(gtx layout.Context, card DocumentCard) la
 					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return clippedLabel(gtx, m.theme, shortMime(card.Document.MimeType), unit.Sp(13), palette.muted, 1)
+								return clippedLabel(gtx, m.theme, previewTitle, unit.Sp(14), palette.text, 1)
 							}),
 							layout.Rigid(layout.Spacer{Height: unit.Dp(6)}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return clippedLabel(gtx, m.theme, humanSize(card.StoredObject.StoredSize), unit.Sp(18), palette.text, 1)
+								return clippedLabel(gtx, m.theme, shortMime(card.Document.MimeType)+"  "+humanSize(card.StoredObject.StoredSize), unit.Sp(13), palette.muted, 1)
 							}),
 							layout.Rigid(layout.Spacer{Height: unit.Dp(5)}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return clippedLabel(gtx, m.theme, card.Document.ImportedAt.Local().Format("2006-01-02 15:04"), unit.Sp(12), palette.muted, 1)
+								meta := previewSource + "  " + card.Document.ImportedAt.Local().Format("2006-01-02 15:04")
+								return clippedLabel(gtx, m.theme, meta, unit.Sp(12), palette.muted, 1)
 							}),
 						)
 					}),
 				)
 			}),
-			layout.Rigid(layout.Spacer{Height: unit.Dp(16)}.Layout),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(14)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return clippedLabel(gtx, m.theme, preview, unit.Sp(13), palette.text, 3)
+				box := image.Rectangle{Max: image.Pt(gtx.Constraints.Max.X, m.ui(104))}
+				fillRRect(gtx, box, 10, palette.panelAlt)
+				strokeRRect(gtx, box, 10, 1, palette.border)
+				return layout.Inset{Top: unit.Dp(10), Bottom: unit.Dp(10), Left: unit.Dp(12), Right: unit.Dp(12)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return clippedLabel(gtx, m.theme, preview, unit.Sp(13), palette.text, 5)
+				})
 			}),
 		)
 	})
 	return layout.Dimensions{Size: size}
 }
 
-func inspectorPreviewText(card DocumentCard) string {
+func inspectorPreviewContent(card DocumentCard) (string, string, string) {
+	ocr := compactWhitespace(card.OCRPreview)
+	searchText := compactWhitespace(card.SearchPreview)
 	switch {
-	case isImageDocument(card.Document) && strings.TrimSpace(card.OCRPreview) != "":
-		return "Image OCR text is available in Details. The preview is hidden here to avoid noisy photo text."
-	case strings.TrimSpace(card.OCRPreview) != "":
-		return "Text preview: " + truncate(compactWhitespace(card.OCRPreview), 150)
-	case strings.TrimSpace(card.SearchPreview) != "":
-		return "Text preview: " + truncate(compactWhitespace(card.SearchPreview), 150)
+	case ocr != "" && isImageDocument(card.Document):
+		return "Image OCR preview", "OCR cache", truncate(ocr, 420)
+	case ocr != "":
+		return "OCR preview", "OCR cache", truncate(ocr, 420)
+	case searchText != "":
+		return "Indexed text preview", "Search index", truncate(searchText, 420)
+	case card.Document.Status == document.StatusProcessing:
+		return "OCR processing", "Background job", "OCR is still running. The preview will update when the job finishes."
 	case documentOCRable(card.Document):
-		return "No OCR preview yet. Use Re-OCR from the document table after the file is imported."
+		return "No OCR preview yet", "PDF/image", "Use Re-OCR from the document table if this file should contain readable text."
 	default:
-		return "No text preview is available for this document."
+		return "No text preview", "Stored file", "Koru has metadata for this file, but no extracted text preview is available yet."
 	}
 }
 
@@ -3562,7 +3844,44 @@ func (m *model) layoutInspectorDetails(gtx layout.Context, card DocumentCard) la
 			})
 		}),
 	)
+	_, source, preview := inspectorPreviewContent(card)
+	if strings.TrimSpace(card.OCRPreview) != "" || strings.TrimSpace(card.SearchPreview) != "" {
+		children = append(children,
+			layout.Rigid(layout.Spacer{Height: unit.Dp(14)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return m.layoutInspectorTextBlock(gtx, "Preview text", source, preview)
+			}),
+		)
+	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+}
+
+func (m *model) layoutInspectorTextBlock(gtx layout.Context, title, source, body string) layout.Dimensions {
+	height := m.ui(158)
+	size := image.Pt(gtx.Constraints.Max.X, height)
+	gtx.Constraints = layout.Exact(size)
+	rect := image.Rectangle{Max: size}
+	fillRRect(gtx, rect, 10, palette.panel)
+	strokeRRect(gtx, rect, 10, 1, palette.border)
+	layout.UniformInset(unit.Dp(12)).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						return clippedLabel(gtx, m.theme, title, unit.Sp(13), palette.text, 1)
+					}),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return clippedLabel(gtx, m.theme, source, unit.Sp(11), palette.muted, 1)
+					}),
+				)
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(9)}.Layout),
+			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+				return clippedLabel(gtx, m.theme, body, unit.Sp(12), palette.text, 6)
+			}),
+		)
+	})
+	return layout.Dimensions{Size: size}
 }
 
 func (m *model) layoutInspectorDanger(gtx layout.Context) layout.Dimensions {

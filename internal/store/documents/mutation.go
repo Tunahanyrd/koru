@@ -2,6 +2,7 @@ package documents
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"koru/internal/apperrors"
@@ -50,6 +51,37 @@ func (r *DocumentRepository) Restore(ctx context.Context, id int64) error {
 		return apperrors.ErrDocumentNotFound
 	}
 
+	return nil
+}
+
+func (r *DocumentRepository) PermanentlyDelete(ctx context.Context, id int64) error {
+	if err := r.validate(); err != nil {
+		return err
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin permanent delete: %w", err)
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(ctx, removeDocumentFTSSQL, id); err != nil {
+		return fmt.Errorf("remove document search row: %w", err)
+	}
+	result, err := tx.ExecContext(ctx, permanentlyDeleteDocumentSQL, id)
+	if err != nil {
+		return fmt.Errorf("delete document: %w", err)
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return apperrors.ErrDocumentNotFound
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit permanent delete: %w", err)
+	}
 	return nil
 }
 

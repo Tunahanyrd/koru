@@ -24,6 +24,7 @@ const (
 	navStatus   navItem = "Status"
 	navBackups  navItem = "Backups"
 	navSettings navItem = "Settings"
+	navAbout    navItem = "About"
 )
 
 var navItems = []navItem{
@@ -33,6 +34,7 @@ var navItems = []navItem{
 	navStatus,
 	navBackups,
 	navSettings,
+	navAbout,
 }
 
 type model struct {
@@ -47,44 +49,48 @@ type model struct {
 	errText   string
 	busy      bool
 
-	search       widget.Editor
-	command      widget.Editor
-	commandOpen  bool
-	commandHelp  bool
-	focusSearch  bool
-	focusCmd     bool
-	confirm      confirmState
-	tagDialog    tagDialogState
-	restore      restoreDialogState
-	moveDialog   moveDialogState
-	reload       widget.Clickable
-	importBtn    widget.Clickable
-	docsImport   widget.Clickable
-	openBtn      widget.Clickable
-	exportBtn    widget.Clickable
-	tagBtn       widget.Clickable
-	deleteBtn    widget.Clickable
-	backupBtn    widget.Clickable
-	doctorBtn    widget.Clickable
-	centerBtn    widget.Clickable
-	zoomOutBtn   widget.Clickable
-	zoomInBtn    widget.Clickable
-	chromeMin    widget.Clickable
-	chromeMax    widget.Clickable
-	chromeClose  widget.Clickable
-	detailsBtn   widget.Clickable
-	inspectDel   widget.Clickable
-	restoreBtn   widget.Clickable
-	openBackups  widget.Clickable
-	nav          map[navItem]*widget.Clickable
-	tagClicks    map[string]*widget.Clickable
-	docRows      map[int64]*widget.Clickable
-	docTagBtns   map[int64]*widget.Clickable
-	docOCRBtns   map[int64]*widget.Clickable
-	trashRows    map[int64]*widget.Clickable
-	trashRestore map[int64]*widget.Clickable
-	backupDel    map[string]*widget.Clickable
-	settings     settingsControls
+	search         widget.Editor
+	command        widget.Editor
+	commandOpen    bool
+	commandHelp    bool
+	focusSearch    bool
+	focusCmd       bool
+	confirm        confirmState
+	tagDialog      tagDialogState
+	restore        restoreDialogState
+	moveDialog     moveDialogState
+	reload         widget.Clickable
+	importBtn      widget.Clickable
+	docsImport     widget.Clickable
+	openBtn        widget.Clickable
+	exportBtn      widget.Clickable
+	tagBtn         widget.Clickable
+	deleteBtn      widget.Clickable
+	backupBtn      widget.Clickable
+	doctorBtn      widget.Clickable
+	centerBtn      widget.Clickable
+	zoomOutBtn     widget.Clickable
+	zoomInBtn      widget.Clickable
+	chromeMin      widget.Clickable
+	chromeMax      widget.Clickable
+	chromeClose    widget.Clickable
+	detailsBtn     widget.Clickable
+	inspectDel     widget.Clickable
+	restoreBtn     widget.Clickable
+	openBackups    widget.Clickable
+	aboutGitHub    widget.Clickable
+	aboutLinkedIn  widget.Clickable
+	aboutInstagram widget.Clickable
+	nav            map[navItem]*widget.Clickable
+	tagClicks      map[string]*widget.Clickable
+	docRows        map[int64]*widget.Clickable
+	docTagBtns     map[int64]*widget.Clickable
+	docOCRBtns     map[int64]*widget.Clickable
+	trashRows      map[int64]*widget.Clickable
+	trashRestore   map[int64]*widget.Clickable
+	trashDelete    map[int64]*widget.Clickable
+	backupDel      map[string]*widget.Clickable
+	settings       settingsControls
 
 	filterTag          string
 	language           uiLanguage
@@ -95,12 +101,15 @@ type model struct {
 	inspectorList      layout.List
 	settingsList       layout.List
 	statusList         layout.List
+	statusJobsList     layout.List
+	statusTagsList     layout.List
 	backupList         layout.List
 	trashList          layout.List
 	centerOnFirstBoard bool
 	lastNodes          []canvasNode
 	board              boardState
 	boardTag           struct{}
+	boardControlRect   image.Rectangle
 	dropTag            struct{}
 	canvasRect         image.Rectangle
 	actionResults      chan actionResult
@@ -112,15 +121,16 @@ type model struct {
 }
 
 type confirmState struct {
-	DeleteOpen       bool
-	BackupDeleteOpen bool
-	MoveDataOpen     bool
-	DocumentID       int64
-	BackupPath       string
-	MoveTarget       string
-	Cancel           widget.Clickable
-	Confirm          widget.Clickable
-	Tag              struct{}
+	DeleteOpen          bool
+	PermanentDeleteOpen bool
+	BackupDeleteOpen    bool
+	MoveDataOpen        bool
+	DocumentID          int64
+	BackupPath          string
+	MoveTarget          string
+	Cancel              widget.Clickable
+	Confirm             widget.Clickable
+	Tag                 struct{}
 }
 
 type tagDialogState struct {
@@ -195,6 +205,7 @@ func newModel(ctx context.Context, cfg Config) (*model, error) {
 		docOCRBtns:         make(map[int64]*widget.Clickable),
 		trashRows:          make(map[int64]*widget.Clickable),
 		trashRestore:       make(map[int64]*widget.Clickable),
+		trashDelete:        make(map[int64]*widget.Clickable),
 		backupDel:          make(map[string]*widget.Clickable),
 		actionResults:      make(chan actionResult, 4),
 		language:           prefs.Language,
@@ -209,6 +220,8 @@ func newModel(ctx context.Context, cfg Config) (*model, error) {
 	m.inspectorList.Axis = layout.Vertical
 	m.settingsList.Axis = layout.Vertical
 	m.statusList.Axis = layout.Vertical
+	m.statusJobsList.Axis = layout.Vertical
+	m.statusTagsList.Axis = layout.Vertical
 	m.backupList.Axis = layout.Vertical
 	m.trashList.Axis = layout.Vertical
 	m.search.SingleLine = true
@@ -332,6 +345,9 @@ func (m *model) ensureTrashClickables() {
 	if m.trashRestore == nil {
 		m.trashRestore = make(map[int64]*widget.Clickable)
 	}
+	if m.trashDelete == nil {
+		m.trashDelete = make(map[int64]*widget.Clickable)
+	}
 	for _, card := range m.snapshot.Trash {
 		id := card.Document.ID
 		if _, ok := m.trashRows[id]; !ok {
@@ -339,6 +355,9 @@ func (m *model) ensureTrashClickables() {
 		}
 		if _, ok := m.trashRestore[id]; !ok {
 			m.trashRestore[id] = new(widget.Clickable)
+		}
+		if _, ok := m.trashDelete[id]; !ok {
+			m.trashDelete[id] = new(widget.Clickable)
 		}
 	}
 }

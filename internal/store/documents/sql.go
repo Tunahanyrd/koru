@@ -157,6 +157,16 @@ SET deleted_at = NULL, updated_at = ?
 WHERE id = ? AND deleted_at IS NOT NULL;
 `
 
+const removeDocumentFTSSQL = `
+DELETE FROM document_fts
+WHERE rowid = ?;
+`
+
+const permanentlyDeleteDocumentSQL = `
+DELETE FROM documents
+WHERE id = ? AND deleted_at IS NOT NULL;
+`
+
 // STATUS & TAG MUTATIONS
 const insertDocumentTagSQL = `
 INSERT OR IGNORE INTO document_tags (document_id, tag_id)

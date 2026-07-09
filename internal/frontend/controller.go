@@ -368,6 +368,30 @@ func (c *ActionController) RestoreDocument(ctx context.Context, documentID int64
 	return fmt.Sprintf("restored %s", doc.DisplayName), nil
 }
 
+func (c *ActionController) PermanentlyDeleteDocument(ctx context.Context, documentID int64) (string, error) {
+	if documentID <= 0 {
+		return "", ErrNoSelection
+	}
+
+	ws, closeDB, err := c.openWorkspace(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer closeDB()
+
+	doc, err := ws.docRepo.Get(ctx, documentID)
+	if err != nil {
+		return "", err
+	}
+	if doc.DeletedAt == nil {
+		return "", fmt.Errorf("document must be in trash before permanent delete")
+	}
+	if err := ws.docRepo.PermanentlyDelete(ctx, documentID); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("permanently deleted %s", doc.DisplayName), nil
+}
+
 func (c *ActionController) deleteDocument(ctx context.Context, documentID int64, confirm bool) (string, error) {
 	if documentID <= 0 {
 		return "", ErrNoSelection
@@ -572,6 +596,23 @@ func (c *ActionController) OpenBackupDirectory(ctx context.Context) (string, err
 func (c *ActionController) OpenTempDirectory(ctx context.Context) (string, error) {
 	path := filepath.Join(dataDir(c.cfg), "tmp")
 	return c.openDirectory(ctx, path, "temporary directory")
+}
+
+func (c *ActionController) OpenExternal(ctx context.Context, url string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	url = strings.TrimSpace(url)
+	if url == "" {
+		return "", fmt.Errorf("external URL is required")
+	}
+	if !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://") {
+		return "", fmt.Errorf("unsupported external URL: %s", url)
+	}
+	if err := c.opener.Open(url); err != nil {
+		return "", err
+	}
+	return "opened " + url, nil
 }
 
 func (c *ActionController) MigrateDataDirectory(ctx context.Context, targetDir string) (string, error) {
@@ -812,5 +853,8 @@ func (PlatformOpener) Open(path string) error {
 	default:
 		cmd = exec.Command("xdg-open", path)
 	}
-	return cmd.Start()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
 }

@@ -19,7 +19,7 @@ workflows.
 
 Branding note: the Koru mark is vector artwork by Instagram `@btdrws`. The
 desktop uses a white, transparent-background version of the mark in the dark
-sidebar and Wayland client chrome.
+sidebar.
 
 The core loop is implemented:
 
@@ -45,7 +45,7 @@ The core loop is implemented:
 - OCR jobs run through the background worker and store derived OCR text.
 - `koru doctor` checks local storage health and can repair explicit safe cases.
 - `koru backup create` and `koru backup restore` support local recovery flows.
-- `koru desktop` launches the Gio document board.
+- `koru desktop` launches the Gio document board as a detached desktop app.
 - The desktop UI supports import, drag-and-drop import, document open/export,
   tag edits, soft-delete, trash restore, backup/restore, quick doctor status,
   settings, and board layout modes.
@@ -61,6 +61,7 @@ Some pieces are intentionally still early:
 go build -o ./bin/koru ./cmd/koru
 
 ./bin/koru desktop
+./bin/koru desktop --foreground
 ./bin/koru import ./README.md
 ./bin/koru list
 ./bin/koru search README
@@ -151,6 +152,7 @@ koru list --all
 koru list --tag okul
 koru search -limit 20 <query>
 koru export <document-id> [out-dir] --overwrite
+koru desktop --foreground
 koru ocr --lang tur+eng --max-pages 1 --otsu <pdf>
 koru doctor --full --repair-derived --prune-orphans
 koru backup create ./backup.tar.gz --mode archive

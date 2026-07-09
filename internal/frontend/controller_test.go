@@ -402,6 +402,16 @@ func TestDeleteDocumentConfirmedBypassesNativeDialog(t *testing.T) {
 	if len(snapshot.Trash) != 1 || snapshot.Trash[0].Document.ID != docID {
 		t.Fatalf("trash after delete = %+v, want doc %d", snapshot.Trash, docID)
 	}
+	if msg, err := controller.PermanentlyDeleteDocument(ctx, docID); err != nil || msg == "" {
+		t.Fatalf("PermanentlyDeleteDocument msg=%q err=%v", msg, err)
+	}
+	snapshot, err = LoadSnapshot(ctx, Config{DataDir: dataDir})
+	if err != nil {
+		t.Fatalf("snapshot after permanent delete: %v", err)
+	}
+	if len(snapshot.Documents) != 0 || len(snapshot.Trash) != 0 {
+		t.Fatalf("snapshot after permanent delete documents=%d trash=%d, want 0/0", len(snapshot.Documents), len(snapshot.Trash))
+	}
 }
 
 func TestActionControllerOpensStorageDirectories(t *testing.T) {

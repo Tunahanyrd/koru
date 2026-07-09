@@ -123,6 +123,7 @@ type x11Window struct {
 	}
 
 	animating bool
+	destroyed bool
 
 	pointerBtns pointer.Buttons
 
@@ -739,9 +740,14 @@ func (w *x11Window) destroy() {
 		w.xkb.Destroy()
 		w.xkb = nil
 	}
-	C.XDestroyWindow(w.x, w.xw)
-	C.XCloseDisplay(w.x)
-	w.x = nil
+	if w.x != nil {
+		if !w.destroyed {
+			C.XDestroyWindow(w.x, w.xw)
+			w.destroyed = true
+		}
+		C.XCloseDisplay(w.x)
+		w.x = nil
+	}
 }
 
 // atom is a wrapper around XInternAtom. Callers should cache the result
@@ -891,6 +897,13 @@ func (h *x11EventHandler) handleEvents() bool {
 				w.ProcessEvent(ConfigEvent{Config: w.config})
 			}
 			// redraw will be done by a later expose event
+		case C.DestroyNotify:
+			devt := (*C.XDestroyWindowEvent)(unsafe.Pointer(xev))
+			if devt.window == w.xw {
+				w.destroyed = true
+				w.shutdown(nil)
+				return false
+			}
 		case C.SelectionNotify:
 			cevt := (*C.XSelectionEvent)(unsafe.Pointer(xev))
 			if cevt.selection == w.atoms.xdndSelection {

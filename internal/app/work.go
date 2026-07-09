@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -79,12 +80,27 @@ func startBackgroundWorkers(ctx context.Context, dataDir string, interval time.D
 		ImageEngine: ocrEngine,
 	}
 
+	var wg sync.WaitGroup
 	for i := 0; i < activeWorkers; i++ {
 		worker := job.NewWorker(jobsRepo, docRepo, &storage, ocrService, searchIndex, dataDir)
-		go worker.Start(ctx, interval)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			worker.Start(ctx, interval)
+		}()
 	}
 
 	return func() {
+		done := make(chan struct{})
+		go func() {
+			wg.Wait()
+			close(done)
+		}()
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
+			log.Println("Timed out waiting for background workers to stop.")
+		}
 		pdfRenderer.Close()
 		_ = database.Close()
 	}, nil

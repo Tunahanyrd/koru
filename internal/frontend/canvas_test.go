@@ -86,6 +86,57 @@ func TestBoardScreenScaleUsesDeviceScale(t *testing.T) {
 	}
 }
 
+func TestBoardCoordinatesRespectCanvasOrigin(t *testing.T) {
+	m := &model{
+		deviceDPScale: 1,
+		canvasRect:    image.Rect(20, 30, 520, 430),
+		board: boardState{
+			ViewportX: 100,
+			ViewportY: 200,
+			Zoom:      2,
+		},
+	}
+
+	screen := m.boardToScreen(image.Pt(130, 240))
+	if screen != (image.Point{X: 80, Y: 110}) {
+		t.Fatalf("screen point = %v, want 80,110", screen)
+	}
+	board := m.screenToBoard(screen)
+	if board != (image.Point{X: 130, Y: 240}) {
+		t.Fatalf("board point = %v, want 130,240", board)
+	}
+}
+
+func TestBoardInputAreasExcludeFloatingControls(t *testing.T) {
+	rect := image.Rect(0, 0, 500, 400)
+	controls := image.Rect(320, 300, 480, 360)
+	areas := boardInputAreas(rect, controls)
+	if len(areas) != 4 {
+		t.Fatalf("areas = %d, want 4", len(areas))
+	}
+	for _, area := range areas {
+		if area.Overlaps(controls) {
+			t.Fatalf("input area %v overlaps controls %v", area, controls)
+		}
+	}
+}
+
+func TestBoardPointerInsideExcludesControls(t *testing.T) {
+	m := &model{
+		canvasRect:       image.Rect(0, 0, 500, 400),
+		boardControlRect: image.Rect(320, 300, 480, 360),
+	}
+	if !m.boardPointerInside(image.Pt(30, 40)) {
+		t.Fatal("canvas point should be accepted")
+	}
+	if m.boardPointerInside(image.Pt(340, 320)) {
+		t.Fatal("control point should be rejected")
+	}
+	if m.boardPointerInside(image.Pt(520, 10)) {
+		t.Fatal("outside point should be rejected")
+	}
+}
+
 func TestLayoutModes(t *testing.T) {
 	now := time.Now()
 	cards := []DocumentCard{

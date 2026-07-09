@@ -76,21 +76,31 @@ func (m *model) statusHealthPanel(gtx layout.Context) layout.Dimensions {
 }
 
 func (m *model) statusJobsPanel(gtx layout.Context) layout.Dimensions {
-	rows := make([]inspectorRow, 0, 6)
-	if len(m.snapshot.Jobs) == 0 {
-		rows = append(rows, inspectorRow{"Queue", "No background jobs"})
-	} else {
-		for i, job := range m.snapshot.Jobs {
-			if i >= 5 {
-				break
-			}
-			rows = append(rows, inspectorRow{
-				fmt.Sprintf("#%d", job.ID),
-				fmt.Sprintf("doc:%d %s %s attempts:%d", job.DocumentID, job.Kind, job.Status, job.Attempts),
-			})
+	return m.simplePanel(gtx, "Jobs", "Recent indexing, OCR, and maintenance jobs.", 300, func(gtx layout.Context) layout.Dimensions {
+		if len(m.snapshot.Jobs) == 0 {
+			return label(gtx, m.theme, "No background jobs", unit.Sp(13), palette.muted)
 		}
-	}
-	return m.statusPanel(gtx, "Jobs", "Recent indexing, OCR, and maintenance jobs.", 218, rows)
+		listSize := gtx.Constraints.Max
+		if listSize.Y < m.ui(42) {
+			listSize.Y = m.ui(42)
+		}
+		gtx.Constraints = layout.Exact(listSize)
+		rowStep := m.ui(39)
+		dims := m.statusJobsList.Layout(gtx, len(m.snapshot.Jobs), func(gtx layout.Context, index int) layout.Dimensions {
+			job := m.snapshot.Jobs[index]
+			return layout.Inset{Bottom: unit.Dp(7)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return m.statusRow(gtx,
+					fmt.Sprintf("#%d", job.ID),
+					fmt.Sprintf("doc:%d  %s  %s  attempts:%d", job.DocumentID, job.Kind, job.Status, job.Attempts),
+				)
+			})
+		})
+		if m.statusJobsList.Position.Length > listSize.Y {
+			track := image.Rect(listSize.X-m.ui(6), m.ui(3), listSize.X-m.ui(2), listSize.Y-m.ui(3))
+			m.drawScrollIndicator(gtx, track, m.statusJobsList.Position, rowStep)
+		}
+		return dims
+	})
 }
 
 func (m *model) statusTagsPanel(gtx layout.Context) layout.Dimensions {
@@ -105,11 +115,16 @@ func (m *model) statusTagsPanel(gtx layout.Context) layout.Dimensions {
 		if len(m.snapshot.Tags) == 0 {
 			return label(gtx, m.theme, "No tags in this workspace.", unit.Sp(13), palette.muted)
 		}
-		children := make([]layout.FlexChild, 0, len(m.snapshot.Tags)*2)
-		for _, tag := range m.snapshot.Tags {
-			tag := tag
+		listSize := gtx.Constraints.Max
+		if listSize.Y < m.ui(42) {
+			listSize.Y = m.ui(42)
+		}
+		gtx.Constraints = layout.Exact(listSize)
+		rowStep := m.ui(41)
+		dims := m.statusTagsList.Layout(gtx, len(m.snapshot.Tags), func(gtx layout.Context, index int) layout.Dimensions {
+			tag := m.snapshot.Tags[index]
 			click := m.tagClicks[tag.Name]
-			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Bottom: unit.Dp(7)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					bg := palette.panelAlt
 					if m.filterTag == tag.Name {
@@ -121,10 +136,13 @@ func (m *model) statusTagsPanel(gtx layout.Context) layout.Dimensions {
 					leftCenterLabelAt(gtx, m.theme, rect, m.ui(12), fmt.Sprintf("%s  %d documents", tag.Name, m.tagDocumentCount(tag.Name)), unit.Sp(13), palette.text)
 					return layout.Dimensions{Size: rect.Max}
 				})
-			}))
-			children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(7)}.Layout))
+			})
+		})
+		if m.statusTagsList.Position.Length > listSize.Y {
+			track := image.Rect(listSize.X-m.ui(6), m.ui(3), listSize.X-m.ui(2), listSize.Y-m.ui(3))
+			m.drawScrollIndicator(gtx, track, m.statusTagsList.Position, rowStep)
 		}
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+		return dims
 	})
 }
 
@@ -158,6 +176,26 @@ func (m *model) statusPanel(gtx layout.Context, title, caption string, height in
 			children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(9)}.Layout))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	})
+}
+
+func (m *model) statusRow(gtx layout.Context, labelText, valueText string) layout.Dimensions {
+	size := image.Pt(gtx.Constraints.Max.X, m.ui(32))
+	gtx.Constraints = layout.Exact(size)
+	rect := image.Rectangle{Max: size}
+	fillRRect(gtx, rect, 8, palette.panelAlt)
+	strokeRRect(gtx, rect, 8, 1, palette.border)
+	return layout.Inset{Top: unit.Dp(7), Left: unit.Dp(10), Right: unit.Dp(10)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				gtx.Constraints.Min.X = m.ui(72)
+				gtx.Constraints.Max.X = m.ui(72)
+				return clippedLabel(gtx, m.theme, labelText, unit.Sp(12), palette.muted, 1)
+			}),
+			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+				return clippedLabel(gtx, m.theme, valueText, unit.Sp(13), palette.text, 1)
+			}),
+		)
 	})
 }
 
