@@ -41,10 +41,7 @@ func (e *TesseractEngine) Recognize(ctx context.Context, img image.Image, opts O
 		return Result{}, ErrNilImage
 	}
 
-	input := img
-	if opts.UseOtsu {
-		input = BinarizeOtsu(img)
-	}
+	input := PrepareForOCR(img, opts.UseOtsu)
 
 	path, cleanup, err := e.writePNG(input)
 	if err != nil {
@@ -52,7 +49,23 @@ func (e *TesseractEngine) Recognize(ctx context.Context, img image.Image, opts O
 	}
 	defer cleanup()
 
-	args := []string{path, "stdout", "-l", normalizedLanguage(opts.Language)}
+	lang := normalizedLanguage(opts.Language)
+	out, err := e.runTesseract(ctx, path, lang, opts)
+	if err != nil && lang != DefaultLanguage && isLanguageLoadError(err) {
+		out, err = e.runTesseract(ctx, path, DefaultLanguage, opts)
+	}
+	if err != nil {
+		return Result{}, err
+	}
+
+	return Result{
+		Text:       strings.TrimSpace(string(out)),
+		Confidence: 0,
+	}, nil
+}
+
+func (e *TesseractEngine) runTesseract(ctx context.Context, path, language string, opts Options) ([]byte, error) {
+	args := []string{path, "stdout", "-l", language}
 	if opts.PageSegMode != "" {
 		args = append(args, "--psm", opts.PageSegMode)
 	} else {
@@ -72,13 +85,16 @@ func (e *TesseractEngine) Recognize(ctx context.Context, img image.Image, opts O
 		if message == "" {
 			message = err.Error()
 		}
-		return Result{}, fmt.Errorf("tesseract recognize: %s", message)
+		return nil, fmt.Errorf("tesseract recognize: %s", message)
 	}
+	return out, nil
+}
 
-	return Result{
-		Text:       strings.TrimSpace(string(out)),
-		Confidence: 0,
-	}, nil
+func isLanguageLoadError(err error) bool {
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "failed loading language") ||
+		strings.Contains(message, "error opening data file") ||
+		strings.Contains(message, "couldn't load any languages")
 }
 
 func (e *TesseractEngine) writePNG(img image.Image) (string, func(), error) {

@@ -165,11 +165,16 @@ func (w *Worker) runOCR(ctx context.Context, doc document.Document, tmpPath stri
 		Path:     tmpPath,
 		MimeType: doc.MimeType,
 		Options: ocr.Options{
-			Language: "eng",
+			Language:    "tur+eng",
+			PageSegMode: "6",
+			DPI:         350,
+			UseOtsu:     true,
 		},
 		PDF: ocr.PDFOptions{
-			DPI:             300,
-			Language:        "eng",
+			DPI:             350,
+			Language:        "tur+eng",
+			PageSegMode:     "6",
+			UseOtsu:         true,
 			PreferTextLayer: true,
 		},
 	})
