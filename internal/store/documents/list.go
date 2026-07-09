@@ -270,4 +270,3 @@ func (r *DocumentRepository) GetIndexableDocuments(ctx context.Context) ([]docum
 
 	return docs, nil
 }
-

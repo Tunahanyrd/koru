@@ -18,6 +18,9 @@ func Run(args []string) error {
 	case "serve":
 		return commandNotImplemented("serve")
 
+	case "desktop", "gio":
+		return runDesktop(args[1:])
+
 	case "import":
 		return runImport(args[1:])
 
@@ -67,6 +70,7 @@ func printHelp() error {
 
 Usage:
   koru serve
+  koru desktop [flags]
   koru work [flags]
   koru import <path>
   koru list [flags]
@@ -82,6 +86,10 @@ Usage:
   koru backup restore <backup-path> <target-data-dir> [--force]
   koru graph --json
   koru ocr [flags] <pdf>
+
+Desktop flags:
+  --data-dir string
+        Koru data directory (default ".koru")
 
 List flags:
   --trash

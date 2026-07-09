@@ -134,4 +134,3 @@ func (r *DocumentRepository) GetDerivedBlob(ctx context.Context, documentID int6
 
 	return dblob, nil
 }
-

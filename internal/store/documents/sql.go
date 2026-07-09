@@ -88,8 +88,7 @@ b.compression,
 b.encryption
 FROM documents d
 JOIN blobs b ON b.id = d.blob_id
-WHERE d.id = ?
-AND d.deleted_at IS NULL;
+WHERE d.id = ?;
 `
 
 // LIST
