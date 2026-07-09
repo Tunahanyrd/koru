@@ -7,13 +7,15 @@ metadata in SQLite. The first goal is reliability: import a file, store it once,
 find it again, and export it back without depending on a cloud service.
 
 The current product direction is a tag-driven, searchable document archive
-rather than a folder-heavy file manager. The CLI is the working surface today;
-desktop UI, boards, thumbnails, and sharing workflows are planned on top of the
-same local storage core.
+rather than a folder-heavy file manager. The CLI remains the automation surface,
+and the Gio desktop UI is now wired on top of the same local storage core for
+board, document, trash, backup, status, and settings workflows.
 
 ## Current Status
 
-Koru is currently at `v0.4`: reliability tools are wired into the CLI.
+The current worktree is the post-`v0.4` desktop candidate: reliability tools are
+wired into the CLI and the desktop frontend is active for the main local
+workflows.
 
 The core loop is implemented:
 
@@ -39,10 +41,14 @@ The core loop is implemented:
 - OCR jobs run through the background worker and store derived OCR text.
 - `koru doctor` checks local storage health and can repair explicit safe cases.
 - `koru backup create` and `koru backup restore` support local recovery flows.
+- `koru desktop` launches the Gio document board.
+- The desktop UI supports import, drag-and-drop import, document open/export,
+  tag edits, soft-delete, trash restore, backup/restore, quick doctor status,
+  settings, and board layout modes.
 
 Some pieces are intentionally still early:
 
-- `serve`, boards, thumbnails, and desktop UI are not wired yet.
+- `serve`, thumbnails, native packaging, and cloud/sync workflows are not wired yet.
 - Encryption is modeled in metadata but not implemented.
 
 ## Quick Start
@@ -50,6 +56,7 @@ Some pieces are intentionally still early:
 ```bash
 go build -o ./bin/koru ./cmd/koru
 
+./bin/koru desktop
 ./bin/koru import ./README.md
 ./bin/koru list
 ./bin/koru search README
@@ -93,6 +100,8 @@ koru restore [flags] <document-id>
 koru tag add [flags] <document-id> <tag>
 koru tag remove [flags] <document-id> <tag>
 koru tag list [flags] <document-id>
+koru desktop [flags]
+koru gio [flags]
 koru ocr [flags] <pdf>
 koru work [flags]
 koru doctor
@@ -113,6 +122,8 @@ koru restore
 koru tag add
 koru tag remove
 koru tag list
+koru desktop
+koru gio
 koru ocr
 koru doctor
 koru backup create
@@ -150,8 +161,9 @@ The first version indexes document metadata and plain text-like file contents
 during import. This means files such as Markdown, plain text, JSON, XML, YAML,
 and TOML can be searched by their contents immediately after import.
 
-PDF and image OCR search will come later through derived data and background job
-processing.
+PDF and image imports are queued for OCR. `koru work` runs the background
+worker, stores extracted OCR text as compressed derived data, and updates the
+FTS index when extraction succeeds.
 
 Examples:
 
@@ -237,11 +249,15 @@ error.
 cmd/koru/           binary entrypoint
 internal/app/       CLI command wiring
 internal/blob/      content-addressed blob storage and extraction
+internal/backup/    local backup creation and restore
+internal/doctor/    storage health checks and explicit repair actions
 internal/document/  document domain model and import/export service
+internal/frontend/  Gio desktop frontend
 internal/job/       background job model
 internal/search/    SQLite FTS5 index
 internal/ocr/       PDFium/Tesseract OCR pipeline
 internal/store/     SQLite connection, schema, and persistence packages
+third_party/gio/    local Gio fork used for external desktop drag-and-drop
 docs/               product and technical design notes
 ```
 

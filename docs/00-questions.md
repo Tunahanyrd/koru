@@ -18,21 +18,29 @@ This file keeps the product questions close to the decisions made so far.
 - OCR text, thumbnails, previews, and search index rows are derived data.
 - Derived data may be regenerated if missing.
 - Encryption is not required for the first version.
+- Export refuses to overwrite existing files unless `--overwrite` is passed.
+- Physical blob deletion is not tied to soft delete; safe cleanup belongs to
+  explicit doctor/garbage-collection workflows.
+- Compression is MIME-aware and can keep uncompressed bytes when zstd is larger.
+- PDF and image OCR runs through the jobs table.
+- OCR text is stored as a compressed derived blob before search indexing.
+- The first desktop shell is Gio, not Wails/Tauri/webview.
+- Trash is a virtual view backed by `deleted_at`.
+- Backup restore must target an empty folder unless force is explicitly used.
 
 ## Still Open
 
-- Should export overwrite existing files, fail, or auto-generate a new filename?
-- Should physical blob deletion happen immediately when the last document is
-  deleted, or through a later garbage-collection job?
-- Which mime types should be compressed by default?
-- If compression makes a stored blob larger, should Koru keep the uncompressed
-  bytes instead?
-- Should OCR run synchronously for small files or always through the jobs table?
-- Should OCR text be stored as a derived blob before indexing?
 - How much metadata/search data is acceptable in plaintext if vault mode is
   added later?
-- What should the first desktop shell be: Wails, Tauri, or a small local HTTP
-  bridge plus web UI?
+- What should the packaging target be first: AppImage, Flatpak, distro package,
+  or a simple tarball?
+- Should permanent delete exist in the desktop UI, and what multi-step
+  confirmation should protect it?
+- How should generated thumbnails/previews be stored and invalidated?
+- How far should the local Gio fork be carried before upstreaming or replacing
+  the DnD patch?
+- What is the minimum branding package for portfolio/demo use: logo, app icon,
+  screenshots, and credits?
 
 ## Current Bias
 
@@ -43,3 +51,5 @@ Keep the core boring and recoverable:
 - treat OCR/search/thumbnail data as rebuildable
 - prefer explicit errors to silent overwrite
 - add background workers only after the synchronous import/export loop is solid
+- keep the desktop UI honest: real data only, no placeholder actions
+- document the local Gio fork clearly rather than hiding platform workarounds

@@ -1,8 +1,36 @@
-# Murder Board & Visual Canvas Design
+# Document Board & Visual Canvas Design
 
-Koru is moving away from the traditional, rigid file explorer grid. The desktop experience will center around a **"Detective's Murder Board"** or **"Infinite Canvas"** (similar to Apple Freeform or Obsidian Canvas) where documents live as interactive nodes, and relationships are mapped as physical or logical threads.
+Koru is moving away from the traditional, rigid file explorer grid. The desktop
+experience centers around a visual document board where documents live as
+interactive nodes and relationships are mapped as explicit or derived edges.
 
-This turns document archiving into an active visual workspace for research, case management, personal history, or contract tracking.
+This turns document archiving into an active visual workspace for research, case
+management, personal history, or contract tracking.
+
+## Implementation Status
+
+Implemented in the Gio desktop app:
+
+- board canvas with document cards
+- pan and zoom
+- click selection
+- drag to reposition cards
+- persisted board positions
+- search and tag filtering
+- layout modes: free, auto, cluster, radial, inbox
+- shared-tag and graph edge rendering
+- selected-node edge focus for dense graphs
+- drag-and-drop file import
+- inspector and document table side views
+
+Still future work:
+
+- generated thumbnails
+- manual link creation UI
+- semantic embedding pipeline
+- group frames
+- rich thread inspector
+- packaged desktop icon and installer
 
 ```mermaid
 graph TD
@@ -27,32 +55,36 @@ graph TD
 ## 1. Core Concepts
 
 ### The Canvas
-- **Infinite Space**: A zoomable, pannable 2D surface.
-- **Visual Grid**: A subtle dark-mode dot-grid or blueprint background that feels tactical and premium.
-- **Physical Drag-and-Drop**: Users can drop local files directly onto any coordinates of the canvas to import them.
+- **Large Space**: A zoomable, pannable 2D surface.
+- **Visual Grid**: A subtle dot-grid background that keeps empty states
+  oriented without looking like a file manager.
+- **Physical Drag-and-Drop**: Users can drop local files onto the window to
+  import them.
 
 ### Document Nodes (Cards)
 Every document is represented as a card containing:
-- **Header**: Visual icon showing the file type (PDF, Markdown, Image) and thumbnail preview.
-- **Body**: Title, original filename, and date imported.
-- **Footer**: Interactive pill-shaped tags. Hovering on a tag highlights all other nodes on the canvas that share it.
-- **Actions**: Double-click to open in system viewer, right-click to export, delete (soft-delete), or add a custom tag.
+- **Header**: File type, title, and key metadata.
+- **Body**: Status, tags, size, and preview text where available.
+- **Actions**: Open, export, tag, re-OCR, soft-delete, and restore through
+  the surrounding UI.
 
 ### Relationship Threads (Edges)
 Threads visualize the connections between documents. They are color-coded and can be filtered or toggled on/off to reduce clutter:
 
 | Thread Type | Visual Style | Logic / Source | Purpose |
 | :--- | :--- | :--- | :--- |
-| **Manual Links** | **Red Thread** (Solid line) | Created explicitly by the user (drag link handle from Card A to Card B) | Explicit connections like "this receipt belongs to this contract." |
-| **Tag Overlaps** | **Yellow Thread** (Dashed line) | Auto-generated when cards share 1 or more tags | Grouping related topics together naturally without folders. |
-| **Semantic Links** | **Green Thread** (Neon pulse line) | Calculated locally via LLM/embeddings (cosine similarity threshold) | Discovering hidden connections (e.g. "these two documents discuss similar topics"). |
+| **Manual Links** | Red solid line | Stored `document_links` | Explicit connections like "this receipt belongs to this contract." |
+| **Tag Overlaps** | Amber dashed line | Auto-generated when cards share one or more tags | Grouping related topics naturally without folders. |
+| **Semantic Links** | Green dotted line | Future local embeddings / cosine similarity | Discovering hidden connections. |
 
 ---
 
 ## 2. Canvas Interactions & UX
 
 - **Pinning & Freezing**: By default, new documents land in an "Inbox" or at a clean default coordinate. Users can "pin" cards to fix their position on the canvas or let them float organically.
-- **Force-Directed Layouts**: A toggle to let nodes automatically organize themselves using physics (nodes repel each other, threads pull them together) to discover natural clusters.
+- **Auto Layouts**: Existing layout modes avoid nondeterministic physics. A
+  deterministic similarity layout is preferred over force-directed animation for
+  now.
 - **Thread Inspector**: Clicking on a thread highlights the relationship details (e.g. "Shares tag #invoice", "Semantic score: 92%").
 - **Group Frames**: Draw a boundary box (frame) around a group of cards to name the group (e.g., "Tax Season 2026", "Apartment Search").
 
@@ -86,7 +118,7 @@ CREATE TABLE IF NOT EXISTS board_nodes (
 
 ---
 
-## 4. Semantic Pipeline (AI Connectivity)
+## 4. Semantic Pipeline (Future AI Connectivity)
 
 Semantic edges will be generated locally to maintain Koru's "local-first" privacy model.
 

@@ -22,9 +22,9 @@ Koru is not trying to replace Dropbox, Google Drive, or Paperless-ngx. It is a
 smaller local document inbox and archive with strong search, predictable
 storage, and easy recovery.
 
-## Current Useful Core
+## Current Useful Product
 
-The current implementation proves the storage loop:
+The current implementation proves the full local loop:
 
 1. Import a local file.
 2. Hash the original bytes.
@@ -34,6 +34,11 @@ The current implementation proves the storage loop:
 6. Resolve duplicate display names.
 7. Export the document back through the stored blob.
 8. Verify the stored blob hash during extraction.
+9. Queue OCR work for PDFs and images.
+10. Index text and completed OCR output in SQLite FTS5.
+11. Soft-delete and restore documents through the trash view.
+12. Back up and restore the local workspace.
+13. Inspect and repair storage state through `koru doctor`.
 
 ## Duplicate Import Behavior
 
@@ -54,20 +59,36 @@ blobs:
 
 This keeps user-visible behavior familiar while keeping storage deduplicated.
 
-## First Desktop Version
+## Desktop Surface
 
-The first desktop build should expose:
+The Gio desktop build exposes the main user workflows:
 
 - drag-and-drop import
-- document list
-- tags
+- native file import where Gio explorer is available
+- board canvas with document cards, graph edges, zoom, pan, and layout modes
+- document table
+- trash view and restore action
+- tag add/remove dialog
 - search box
-- preview/OCR status
-- export/open-in-folder action
-- health check status
+- preview/OCR status and re-OCR queueing
+- export/open actions
+- backup and restore panels
+- quick doctor/status panel
+- settings for UI scale, layout, workers, storage, and language
 
-It should not feel like a cloud app running locally. The user should be able to
-see and backup the data directory directly.
+The desktop UI is still intentionally local-first. The user should be able to
+inspect and back up the data directory directly.
+
+## Portfolio Boundary
+
+The project is now suitable to present as a local-first document board with a
+real storage engine. The honest portfolio framing is:
+
+- implemented: storage, search, OCR jobs, doctor, backup/restore, Gio desktop
+  board, trash, tags, and DnD import
+- partial: visual thumbnails/previews, native packaging, polished application
+  icon/branding
+- not implemented: cloud sync, encryption, sharing, mobile apps
 
 ## Non-Goals For The First Version
 

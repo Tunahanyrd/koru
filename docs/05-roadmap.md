@@ -1,8 +1,9 @@
 # Roadmap
 
-Koru is currently in the local storage core phase. The main loop is now solid:
-import original bytes, store them once, verify both stored and restored bytes,
-and export without silently overwriting user files.
+Koru has moved past the storage-only phase into a working local desktop app.
+The core loop is solid: import original bytes, store them once, verify both
+stored and restored bytes, search metadata/text/OCR output, recover through
+trash and backup restore, and use the Gio desktop board for daily interaction.
 
 ## v0.1: Local Storage Core
 
@@ -23,7 +24,7 @@ Done:
 - Export overwrite protection with explicit `--overwrite`
 - Export verification for both `stored_sha256` and `source_sha256`
 - Unix-style CLI flag handling after positional args
-- `koru list` with folder-tree output
+- `koru list` output for imported documents
 - SQLite FTS5 index package
 - PDF/Tesseract OCR package
 - Focused repository tests for duplicate names
@@ -35,14 +36,11 @@ Done:
 - Plain text-like file contents are indexed during import
 Later search polish:
 
-- Include folder path in search output
-- Add snippets or highlighted matches
-- Search OCR text after OCR jobs are wired
-- Add a rebuild-search command or doctor repair mode
+- Add richer snippets or highlighted matches in the desktop UI
 
 ## v0.2: Compression Policy
 
-Compression works, but policy is still caller-driven.
+Compression is MIME-aware by default and still allows explicit caller control.
 
 Done:
 
@@ -72,7 +70,7 @@ Note:
 
 Trash remains a virtual view backed by `deleted_at`, not a real folder row.
 
-New Plan:
+Direction:
 
 Koru will move away from filesystem-style folders and toward a tag-driven, board-based organization model.
 
@@ -85,13 +83,10 @@ Documents will be organized through:
 - manual links between documents
 - later semantic similarity / kNN clustering
 
-The desktop experience should feel closer to a local-first document investigation board than a folder-based file manager.
-
-Initial direction:
+Implemented direction:
 
 - Add document tags
 - Add tag search/filtering
-- Add automatic tag suggestions for text-like documents
 - Model boards as visual surfaces containing document cards
 - Connect documents that share tags
 - Keep Trash as a virtual system view
@@ -140,29 +135,36 @@ Done:
 - Add backup archive command
 - Add restore command
 
-## v0.5: Desktop Experience
+## v0.5: Gio Desktop Experience
 
-The desktop experience should feel closer to a local-first document investigation board than a folder-based file manager. Rather than a boring file grid, it introduces a "Murder Board" style infinite canvas.
+Done:
 
-- Package a desktop shell (Tauri/Wails or Local Bridge + Webview)
-- Infinite Canvas ("Murder Board") interface with dark dots grid
-- Interactive document node cards with zoom & pan
-- Color-coded connection threads:
-  - Red: Manual user-drawn links
-  - Yellow: Shared-tag implicit links
-  - Green: Semantic similarity AI links
-- Drag-and-drop local import directly onto canvas coordinates
-- Interactive Tag editor & tag highlights on hover
-- Unified document search and canvas filtering
-- Export & "reveal-in-file-manager" actions
-- OCR queue processing status and repair triggers
-- Health check summary dashboard
+- `koru desktop` and `koru gio` launch the Gio desktop app.
+- Real snapshot loading for active documents, trash, tags, graph, jobs,
+  backups, settings, OCR previews, search previews, and quick doctor status.
+- Board canvas with document cards, selection, pan, zoom, persisted drag
+  positions, and layout modes.
+- Edge rendering for manual, shared-tag, and semantic/auto relationships.
+- Search and tag filtering over board and document views.
+- Documents table with real row actions.
+- Selected-document inspector with preview/details modes.
+- Tag add/remove dialog.
+- Soft-delete and dedicated Trash restore view.
+- Backup create, restore, and delete workflows.
+- Restore dialog with scroll support for many backup archives.
+- Settings for UI scale, board layout, graph display, workers, storage, and
+  language.
+- Live refresh for OCR/job progress and desktop/toast notifications.
+- Gio explorer file selection and command fallback paths.
+- External drag-and-drop import through the local Gio fork under
+  `third_party/gio`.
 
 Canceled:
 - Folder tree
 - Folder import watcher
 
-See [06-murder-board-design.md](file:///home/tunahan/Projects/docstore/docs/06-murder-board-design.md) for the visual canvas architecture.
+See [06-murder-board-design.md](06-murder-board-design.md) for the board design
+shape.
 
 ## Later
 
@@ -171,5 +173,8 @@ See [06-murder-board-design.md](file:///home/tunahan/Projects/docstore/docs/06-m
 - Plaintext metadata warnings for encrypted vaults
 - Better OCR preprocessing
 - Smart metadata extraction
+- Native packaging and desktop icon polish
+- Thumbnail and preview generation
+- Permanent delete and safe blob garbage collection UX
 - External storage adapters
 - Multi-profile support

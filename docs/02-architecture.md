@@ -7,7 +7,7 @@ cmd/koru
   process entrypoint
 
 internal/app
-  CLI command wiring
+  CLI command wiring, including desktop launch wiring
 
 internal/document
   import/export, soft delete/restore, tags, derived data references,
@@ -41,12 +41,19 @@ internal/ocr
 internal/job
   background worker loop for queued OCR jobs
 
+internal/frontend
+  Gio desktop frontend, snapshot loading, action controller, board canvas,
+  dialogs, drag-and-drop import, and desktop preferences
+
 internal/doctor
   storage diagnostics, derived-data checks, orphan reporting, and
   explicit repair actions
 
 internal/backup
   local backup creation and restore flows
+
+third_party/gio
+  local Gio fork used to support external desktop drag-and-drop routing
 ```
 
 ## Data Directory
@@ -68,11 +75,11 @@ Default local data directory:
   tmp/
 ```
 
-Planned or optional data areas:
+Optional data areas:
 
 ```text
 backups/
-  local backup targets chosen by the user
+  workspace backup archives created by the desktop UI
 
 future derived data:
   thumbnails/
@@ -185,8 +192,8 @@ board_nodes
 ```
 
 Current graph output can include document nodes, board positions, tags, explicit
-links, and implicit shared-tag edges. This is the storage shape for the planned
-visual board interface.
+links, and implicit shared-tag edges. The Gio desktop board uses this data for
+canvas cards, persisted positions, and edge rendering.
 
 ## Doctor And Repair
 
@@ -235,6 +242,9 @@ Known gaps:
   to be part of the same atomic import unit.
 - The backup archive currently includes blob and derived directories rather than
   only files referenced by the database snapshot.
+- External desktop drag-and-drop is implemented in a local Gio fork. This is
+  acceptable for the current app, but it should be documented clearly if the
+  project is packaged or upstreamed later.
 
 ## Package Boundaries
 
@@ -247,6 +257,8 @@ Known gaps:
 - `search` knows FTS indexing/search, not document import.
 - `ocr` knows extraction engines, not storage policy.
 - `job` knows background job execution, not CLI parsing.
+- `frontend` knows Gio rendering and desktop interaction, but delegates storage
+  mutations to the action controller and existing services.
 - `doctor` knows diagnostics and explicit repair actions.
 - `backup` knows backup and restore workflows.
 - `app` wires concrete implementations together.
