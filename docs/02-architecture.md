@@ -45,6 +45,10 @@ internal/frontend
   Gio desktop frontend, snapshot loading, action controller, board canvas,
   dialogs, drag-and-drop import, and desktop preferences
 
+assets/brand
+  transparent-background vector logo assets used by the desktop shell and
+  portfolio materials
+
 internal/doctor
   storage diagnostics, derived-data checks, orphan reporting, and
   explicit repair actions
@@ -245,6 +249,8 @@ Known gaps:
 - External desktop drag-and-drop is implemented in a local Gio fork. This is
   acceptable for the current app, but it should be documented clearly if the
   project is packaged or upstreamed later.
+- Brand rendering uses a Go vector path derived from the source logo. The SVG
+  asset remains in `assets/brand/` as the editable/exportable reference.
 
 ## Package Boundaries
 

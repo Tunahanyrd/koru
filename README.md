@@ -17,6 +17,10 @@ The current worktree is the post-`v0.4` desktop candidate: reliability tools are
 wired into the CLI and the desktop frontend is active for the main local
 workflows.
 
+Branding note: the Koru mark is vector artwork by Instagram `@btdrws`. The
+desktop uses a white, transparent-background version of the mark in the dark
+sidebar and Wayland client chrome.
+
 The core loop is implemented:
 
 - `koru import <path>` stores a document.
@@ -258,6 +262,7 @@ internal/search/    SQLite FTS5 index
 internal/ocr/       PDFium/Tesseract OCR pipeline
 internal/store/     SQLite connection, schema, and persistence packages
 third_party/gio/    local Gio fork used for external desktop drag-and-drop
+assets/brand/       vector brand assets
 docs/               product and technical design notes
 ```
 

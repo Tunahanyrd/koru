@@ -163,7 +163,7 @@ Canceled:
 - Folder tree
 - Folder import watcher
 
-See [06-murder-board-design.md](06-murder-board-design.md) for the board design
+See [06-document-board-design.md](06-document-board-design.md) for the board design
 shape.
 
 ## Later
@@ -173,7 +173,7 @@ shape.
 - Plaintext metadata warnings for encrypted vaults
 - Better OCR preprocessing
 - Smart metadata extraction
-- Native packaging and desktop icon polish
+- Native packaging and generated app icon sizes
 - Thumbnail and preview generation
 - Permanent delete and safe blob garbage collection UX
 - External storage adapters

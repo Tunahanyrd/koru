@@ -30,7 +30,7 @@ Still future work:
 - semantic embedding pipeline
 - group frames
 - rich thread inspector
-- packaged desktop icon and installer
+- generated app icon sizes and installer packaging
 
 ```mermaid
 graph TD

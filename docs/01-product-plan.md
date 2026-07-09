@@ -85,9 +85,9 @@ The project is now suitable to present as a local-first document board with a
 real storage engine. The honest portfolio framing is:
 
 - implemented: storage, search, OCR jobs, doctor, backup/restore, Gio desktop
-  board, trash, tags, and DnD import
-- partial: visual thumbnails/previews, native packaging, polished application
-  icon/branding
+  board, trash, tags, DnD import, and initial vector branding
+- partial: visual thumbnails/previews, native packaging, generated app icons,
+  and final screenshots
 - not implemented: cloud sync, encryption, sharing, mobile apps
 
 ## Non-Goals For The First Version

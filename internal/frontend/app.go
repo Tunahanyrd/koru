@@ -1651,8 +1651,7 @@ func (m *model) layoutClientChrome(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				size := image.Pt(gtx.Constraints.Max.X, m.ui(28))
-				rect := image.Rectangle{Max: size}
-				leftCenterLabelAt(gtx, m.theme, rect, 0, "Koru", unit.Sp(13), palette.sidebarText)
+				drawKoruLogo(gtx, image.Rect(0, m.ui(3), m.ui(18), m.ui(25)), palette.sidebarText)
 				return layout.Dimensions{Size: size}
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -1708,13 +1707,19 @@ func (m *model) layoutSidebar(gtx layout.Context) layout.Dimensions {
 	return layout.UniformInset(unit.Dp(18)).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return label(gtx, m.theme, "Koru", unit.Sp(26), palette.sidebarText)
+				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						size := image.Pt(m.ui(54), m.ui(78))
+						drawKoruLogo(gtx, image.Rectangle{Max: size}, palette.sidebarText)
+						return layout.Dimensions{Size: size}
+					}),
+					layout.Rigid(layout.Spacer{Width: unit.Dp(12)}.Layout),
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						return clippedLabel(gtx, m.theme, "document board", unit.Sp(12), palette.sidebarMuted, 2)
+					}),
+				)
 			}),
-			layout.Rigid(layout.Spacer{Height: unit.Dp(3)}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return label(gtx, m.theme, "document board", unit.Sp(12), palette.sidebarMuted)
-			}),
-			layout.Rigid(layout.Spacer{Height: unit.Dp(28)}.Layout),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(26)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				children := make([]layout.FlexChild, 0, len(navItems))
 				for _, item := range navItems {

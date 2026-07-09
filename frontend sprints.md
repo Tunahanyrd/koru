@@ -30,6 +30,8 @@ Koru is a local-first document board:
   snapshot loading, and action controller.
 - Client-side chrome is available for Wayland sessions, while server
   decorations can still be forced with `KORU_SERVER_DECORATIONS=1`.
+- The dark sidebar uses the white vector Koru mark with a transparent
+  background. Source artwork is credited to Instagram `@btdrws`.
 
 ### Snapshot And Real Data
 
@@ -138,6 +140,14 @@ Known limits to be honest about:
 - Commit history before this final polish includes a duplicated commit message;
   do not rewrite published history unless explicitly preparing a clean demo
   branch.
+
+Commit hygiene for portfolio review:
+
+- Keep the final demo branch in logical slices: platform fork, desktop
+  frontend, OCR polish, docs, and branding.
+- Avoid mixing generated binaries or local `.koru` state into commits.
+- Prefer a clean follow-up commit for branding/docs polish over rewriting
+  already-published history.
 
 ## Final Verification Commands
 

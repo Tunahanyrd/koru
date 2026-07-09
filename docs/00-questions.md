@@ -27,6 +27,8 @@ This file keeps the product questions close to the decisions made so far.
 - The first desktop shell is Gio, not Wails/Tauri/webview.
 - Trash is a virtual view backed by `deleted_at`.
 - Backup restore must target an empty folder unless force is explicitly used.
+- The initial portfolio branding package includes a white vector logo with a
+  transparent background, credited to Instagram `@btdrws`.
 
 ## Still Open
 
@@ -39,8 +41,8 @@ This file keeps the product questions close to the decisions made so far.
 - How should generated thumbnails/previews be stored and invalidated?
 - How far should the local Gio fork be carried before upstreaming or replacing
   the DnD patch?
-- What is the minimum branding package for portfolio/demo use: logo, app icon,
-  screenshots, and credits?
+- Which logo-derived app icon sizes and screenshots should be generated before
+  packaging or publishing a demo release?
 
 ## Current Bias
 
