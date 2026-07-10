@@ -1,0 +1,333 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing stable version tag to verify and publish
+        required: true
+        type: string
+      confirmation:
+        description: Type the same tag again to confirm public publication
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  GOFLAGS: -mod=readonly
+
+jobs:
+  verify:
+    name: Verify release gate
+    runs-on: ubuntu-22.04
+
+    outputs:
+      release_tag: ${{ steps.release_meta.outputs.release_tag }}
+      build_commit: ${{ steps.release_meta.outputs.build_commit }}
+      source_date_epoch: ${{ steps.release_meta.outputs.source_date_epoch }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+
+      - name: Verify release tag and explicit confirmation
+        id: release_meta
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
+          CONFIRMED_TAG: ${{ inputs.confirmation }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ ! "$REQUESTED_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            printf 'release tag must be a stable semantic version: %s\n' "$REQUESTED_TAG" >&2
+            exit 1
+          fi
+          if [ "$CONFIRMED_TAG" != "$REQUESTED_TAG" ]; then
+            printf 'release confirmation must exactly match the requested tag\n' >&2
+            exit 1
+          fi
+          git show-ref --verify --quiet "refs/tags/$REQUESTED_TAG"
+          tag_commit=$(git rev-list -n 1 "refs/tags/$REQUESTED_TAG")
+          head_commit=$(git rev-parse HEAD)
+          if [ "$tag_commit" != "$head_commit" ]; then
+            printf 'tag %s points to %s, but checkout is %s\n' \
+              "$REQUESTED_TAG" "$tag_commit" "$head_commit" >&2
+            exit 1
+          fi
+          git fetch --no-tags origin "$DEFAULT_BRANCH:refs/remotes/origin/$DEFAULT_BRANCH"
+          if ! git merge-base --is-ancestor "$tag_commit" "origin/$DEFAULT_BRANCH"; then
+            printf 'tag %s is not reachable from origin/%s\n' \
+              "$REQUESTED_TAG" "$DEFAULT_BRANCH" >&2
+            exit 1
+          fi
+          source_date_epoch=$(git show -s --format=%ct HEAD)
+          {
+            printf 'release_tag=%s\n' "$REQUESTED_TAG"
+            printf 'build_commit=%s\n' "$head_commit"
+            printf 'source_date_epoch=%s\n' "$source_date_epoch"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Refuse to overwrite an existing GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release_meta.outputs.release_tag }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            printf 'release %s already exists; this workflow will not overwrite it\n' "$RELEASE_TAG" >&2
+            exit 1
+          fi
+
+      - name: Verify project and brand licensing inputs
+        run: |
+          test -s LICENSE || {
+            printf 'repository error: the GPL-3.0-only project LICENSE is missing\n' >&2
+            exit 1
+          }
+          test -s assets/brand/REDISTRIBUTION.md || {
+            printf 'repository error: the Koru brand asset terms are missing\n' >&2
+            exit 1
+          }
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            third_party/gio/go.sum
+
+      - name: Install Linux build and integration dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            gcc \
+            jq \
+            libegl1-mesa-dev \
+            libgles2-mesa-dev \
+            libvulkan-dev \
+            libwayland-dev \
+            libwebp-dev \
+            libx11-dev \
+            libx11-xcb-dev \
+            libxcursor-dev \
+            libxfixes-dev \
+            libxi-dev \
+            libxinerama-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libxrandr-dev \
+            libxxf86vm-dev \
+            pkg-config \
+            sqlite3 \
+            tesseract-ocr \
+            tesseract-ocr-eng \
+            tesseract-ocr-tur
+
+      - name: Check shell scripts and dependency license collection
+        run: |
+          bash -n packaging/linux/*.sh scripts/*.sh
+          bash scripts/test-collect-licenses.sh
+
+      - name: Verify audited PDFium notices and source provenance
+        run: bash scripts/verify-pdfium-release-inputs.sh
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l ./cmd ./internal)"
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Unit and repository tests
+        run: go test ./... -count=1 -timeout 180s
+
+      - name: Race detector
+        run: go test -race ./... -count=1 -timeout 240s
+
+      - name: Integration tests
+        run: bash integration/run_all.sh
+
+      - name: Test local Gio fork
+        working-directory: third_party/gio
+        run: go test ./... -count=1 -timeout 240s
+
+  package-linux:
+    name: Package Linux amd64
+    needs: verify
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.verify.outputs.release_tag }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            third_party/gio/go.sum
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            gcc \
+            libegl1-mesa-dev \
+            libgles2-mesa-dev \
+            libvulkan-dev \
+            libwayland-dev \
+            libwebp-dev \
+            libx11-dev \
+            libx11-xcb-dev \
+            libxcursor-dev \
+            libxfixes-dev \
+            libxi-dev \
+            libxinerama-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libxrandr-dev \
+            libxxf86vm-dev \
+            pkg-config
+
+      - name: Build deterministic Linux bundle
+        env:
+          GOOS: linux
+          GOARCH: amd64
+          CGO_ENABLED: "1"
+          KORU_BUILD_COMMIT: ${{ needs.verify.outputs.build_commit }}
+          SOURCE_DATE_EPOCH: ${{ needs.verify.outputs.source_date_epoch }}
+        run: bash scripts/package-linux.sh "${{ needs.verify.outputs.release_tag }}"
+
+      - name: Verify deterministic archive in the release environment
+        env:
+          GOOS: linux
+          GOARCH: amd64
+          CGO_ENABLED: "1"
+          KORU_BUILD_COMMIT: ${{ needs.verify.outputs.build_commit }}
+          SOURCE_DATE_EPOCH: ${{ needs.verify.outputs.source_date_epoch }}
+        run: |
+          repro_dir=$(mktemp -d)
+          trap 'rm -rf "$repro_dir"' EXIT
+          bash scripts/package-linux.sh "${{ needs.verify.outputs.release_tag }}" "$repro_dir"
+          cmp \
+            "dist/koru-${{ needs.verify.outputs.release_tag }}-linux-amd64.tar.gz" \
+            "$repro_dir/koru-${{ needs.verify.outputs.release_tag }}-linux-amd64.tar.gz"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: release-linux-amd64
+          path: |
+            dist/koru-${{ needs.verify.outputs.release_tag }}-linux-amd64.tar.gz
+            dist/koru-${{ needs.verify.outputs.release_tag }}-linux-amd64.tar.gz.sha256
+
+  package-windows:
+    name: Package Windows amd64
+    needs: verify
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.verify.outputs.release_tag }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            third_party/gio/go.sum
+
+      - name: Build Windows portable bundle
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: "0"
+          KORU_BUILD_COMMIT: ${{ needs.verify.outputs.build_commit }}
+          SOURCE_DATE_EPOCH: ${{ needs.verify.outputs.source_date_epoch }}
+        run: bash scripts/package-windows.sh "${{ needs.verify.outputs.release_tag }}"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: release-windows-amd64
+          path: |
+            dist/koru-${{ needs.verify.outputs.release_tag }}-windows-amd64.zip
+            dist/koru-${{ needs.verify.outputs.release_tag }}-windows-amd64.zip.sha256
+
+  package-macos:
+    name: Package macOS ${{ matrix.goarch }}
+    needs: verify
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14
+            goarch: arm64
+          - runner: macos-13
+            goarch: amd64
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.verify.outputs.release_tag }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            third_party/gio/go.sum
+
+      - name: Build macOS portable bundle
+        env:
+          GOOS: darwin
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "1"
+          KORU_BUILD_COMMIT: ${{ needs.verify.outputs.build_commit }}
+          SOURCE_DATE_EPOCH: ${{ needs.verify.outputs.source_date_epoch }}
+        run: bash scripts/package-macos.sh "${{ needs.verify.outputs.release_tag }}"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: release-macos-${{ matrix.goarch }}
+          path: |
+            dist/koru-${{ needs.verify.outputs.release_tag }}-macos-${{ matrix.goarch }}.zip
+            dist/koru-${{ needs.verify.outputs.release_tag }}-macos-${{ matrix.goarch }}.zip.sha256
+
+  publish:
+    name: Publish GitHub release
+    needs:
+      - verify
+      - package-linux
+      - package-windows
+      - package-macos
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish new GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.verify.outputs.release_tag }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            dist/* \
+            --verify-tag \
+            --latest \
+            --generate-notes \
+            --title "Koru ${RELEASE_TAG}"

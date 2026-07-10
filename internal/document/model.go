@@ -76,4 +76,3 @@ type DocumentLink struct {
 	Description      string `json:"description,omitempty"`
 	CreatedAt        string `json:"created_at"`
 }
-

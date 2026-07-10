@@ -6,12 +6,7 @@ import (
 	"path/filepath"
 )
 
-type uiLanguage string
-
 const (
-	languageEnglish uiLanguage = "en"
-	languageTurkish uiLanguage = "tr"
-
 	minUIScale = 0.8
 	maxUIScale = 2.0
 )
@@ -21,15 +16,13 @@ type desktopPreferences struct {
 	ShowAllEdges bool       `json:"show_all_edges"`
 	Zoom         float32    `json:"zoom"`
 	UIScale      float32    `json:"ui_scale"`
-	Language     uiLanguage `json:"language"`
 }
 
 func defaultDesktopPreferences() desktopPreferences {
 	return desktopPreferences{
-		Layout:   layoutFree,
-		Zoom:     1,
-		UIScale:  1,
-		Language: languageEnglish,
+		Layout:  layoutFree,
+		Zoom:    1,
+		UIScale: 1,
 	}
 }
 
@@ -70,11 +63,6 @@ func normalizeDesktopPreferences(prefs desktopPreferences) desktopPreferences {
 	}
 	if prefs.UIScale < minUIScale || prefs.UIScale > maxUIScale {
 		prefs.UIScale = 1
-	}
-	switch prefs.Language {
-	case languageEnglish, languageTurkish:
-	default:
-		prefs.Language = languageEnglish
 	}
 	return prefs
 }

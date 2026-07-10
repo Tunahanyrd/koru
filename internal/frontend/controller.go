@@ -545,7 +545,7 @@ func (c *ActionController) RunDoctor(ctx context.Context) (doctor.HealthReport, 
 	if err != nil {
 		return doctor.HealthReport{}, "", err
 	}
-	return report, fmt.Sprintf("doctor checked %d documents with %d issues", report.CheckedDocs, len(report.Issues)), nil
+	return report, fmt.Sprintf("quick scan checked %d documents and found %d findings", report.CheckedDocs, len(report.Issues)), nil
 }
 
 func (c *ActionController) UpdateActiveWorkers(ctx context.Context, count int) (string, error) {

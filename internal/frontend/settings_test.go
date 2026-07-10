@@ -1,6 +1,9 @@
 package frontend
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestSettingsLayoutForUsesLogicalScaledWidth(t *testing.T) {
 	m := &model{uiScale: 1.5, deviceDPScale: 1}
@@ -40,6 +43,37 @@ func TestSettingsSectionHeightsSeparateMediumFromWide(t *testing.T) {
 	}
 	if got := m.settingsSectionHeight(settingsCompact, "storage"); got != 430 {
 		t.Fatalf("compact storage height = %d, want 430", got)
+	}
+}
+
+func TestSettingsBackendReloadRowUsesHorizontalLayoutWhenWide(t *testing.T) {
+	m := &model{uiScale: 1, deviceDPScale: 1}
+	if m.settingsRowIsCompact(500) {
+		t.Fatal("500px settings card should keep Reload on the workspace snapshot row")
+	}
+	if !m.settingsRowIsCompact(400) {
+		t.Fatal("400px settings card should preserve compact stacked controls")
+	}
+
+	m.uiScale = 1.25
+	if m.settingsRowIsCompact(625) {
+		t.Fatal("625 physical pixels at 125% should remain a 500px logical horizontal row")
+	}
+	if !m.settingsRowIsCompact(500) {
+		t.Fatal("500 physical pixels at 125% should use the compact stacked row")
+	}
+}
+
+func TestV1ApplicationSettingsAreEnglishOnly(t *testing.T) {
+	if v1InterfaceLanguage != "English (v1)" {
+		t.Fatalf("interface language = %q", v1InterfaceLanguage)
+	}
+	if settingsHeaderDescription != "Desktop preferences for display, processing, storage, and runtime details." {
+		t.Fatalf("settings header = %q", settingsHeaderDescription)
+	}
+	m := &model{}
+	if got := m.formatSettingTime(time.Date(2026, time.July, 10, 9, 8, 0, 0, time.Local)); got != "2026-07-10 09:08" {
+		t.Fatalf("English-only timestamp = %q", got)
 	}
 }
 

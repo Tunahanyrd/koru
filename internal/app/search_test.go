@@ -86,6 +86,31 @@ func TestRunSearchRespectsLimit(t *testing.T) {
 	}
 }
 
+func TestRunSearchDoesNotPrintSoftDeletedDocument(t *testing.T) {
+	dataDir := t.TempDir()
+	inputPath := fileWithContent(t, t.TempDir(), "private.txt", "hidden-after-delete")
+
+	captureStdout(t, func() {
+		if err := Run([]string{"import", "-data-dir", dataDir, inputPath}); err != nil {
+			t.Fatalf("import document: %v", err)
+		}
+	})
+	captureStdout(t, func() {
+		if err := Run([]string{"delete", "-data-dir", dataDir, "1"}); err != nil {
+			t.Fatalf("delete document: %v", err)
+		}
+	})
+
+	output := captureStdout(t, func() {
+		if err := Run([]string{"search", "-data-dir", dataDir, "hidden-after-delete"}); err != nil {
+			t.Fatalf("search document: %v", err)
+		}
+	})
+	if strings.TrimSpace(output) != "" {
+		t.Fatalf("search output = %q, want deleted document hidden", output)
+	}
+}
+
 func TestRunTagCommandsUpdateListAndSearch(t *testing.T) {
 	dataDir := t.TempDir()
 	inputPath := fileWithContent(t, t.TempDir(), "lab.txt", "spectrometer notes")

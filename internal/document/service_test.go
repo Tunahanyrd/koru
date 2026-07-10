@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,6 +62,59 @@ func TestExportOverwritesExistingDestination(t *testing.T) {
 	}
 }
 
+func TestExportOverwritePreservesExistingDestinationWhenIntegrityCheckFails(t *testing.T) {
+	ctx := context.Background()
+	service, doc, repo, _ := newExportTestService(t)
+	repo.obj.SourceSHA256 = "not-the-original-hash"
+	outDir := t.TempDir()
+	outPath := filepath.Join(outDir, doc.DisplayName)
+	const existing = "existing destination must survive"
+	if err := os.WriteFile(outPath, []byte(existing), 0o644); err != nil {
+		t.Fatalf("write existing destination: %v", err)
+	}
+
+	err := service.Export(ctx, doc.ID, outDir, true)
+	if !errors.Is(err, apperrors.ErrSourceHashMismatch) {
+		t.Fatalf("Export error = %v, want ErrSourceHashMismatch", err)
+	}
+
+	got, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatalf("read existing destination: %v", err)
+	}
+	if string(got) != existing {
+		t.Fatalf("existing destination changed to %q", got)
+	}
+	if matches, err := filepath.Glob(filepath.Join(outDir, ".*.koru-export-*")); err != nil || len(matches) != 0 {
+		t.Fatalf("staged export files = %v, glob error = %v", matches, err)
+	}
+}
+
+func TestExportOverwritePreservesExistingDestinationWhenCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	service, doc, _, _ := newExportTestService(t)
+	outDir := t.TempDir()
+	outPath := filepath.Join(outDir, doc.DisplayName)
+	const existing = "existing destination must survive cancellation"
+	if err := os.WriteFile(outPath, []byte(existing), 0o644); err != nil {
+		t.Fatalf("write existing destination: %v", err)
+	}
+
+	err := service.Export(ctx, doc.ID, outDir, true)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Export error = %v, want context.Canceled", err)
+	}
+
+	got, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatalf("read existing destination: %v", err)
+	}
+	if string(got) != existing {
+		t.Fatalf("existing destination changed to %q", got)
+	}
+}
+
 func TestExportRemovesPartialFileWhenSourceHashFails(t *testing.T) {
 	ctx := context.Background()
 	service, doc, repo, _ := newExportTestService(t)
@@ -74,6 +128,50 @@ func TestExportRemovesPartialFileWhenSourceHashFails(t *testing.T) {
 	}
 	if _, err := os.Stat(outPath); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("partial export stat error = %v, want not exist", err)
+	}
+}
+
+func TestExportRejectsDisplayNameTraversal(t *testing.T) {
+	for _, name := range []string{"../outside.txt", `..\\outside.txt`, "/absolute.txt", ".", ".."} {
+		t.Run(name, func(t *testing.T) {
+			service, _, repo, _ := newExportTestService(t)
+			repo.doc.DisplayName = name
+			outDir := t.TempDir()
+			err := service.Export(context.Background(), repo.doc.ID, outDir, true)
+			if err == nil || !strings.Contains(err.Error(), "unsafe export name") {
+				t.Fatalf("Export error = %v, want unsafe export name", err)
+			}
+			if _, statErr := os.Stat(filepath.Join(filepath.Dir(outDir), "outside.txt")); !errors.Is(statErr, os.ErrNotExist) {
+				t.Fatalf("outside path stat error = %v, want not exist", statErr)
+			}
+		})
+	}
+}
+
+func TestValidateExportDisplayNameIsPortableToWindows(t *testing.T) {
+	for _, name := range []string{
+		"report:stream.pdf",
+		"report?.pdf",
+		"CON",
+		"con.txt",
+		"LPT9.log",
+		"trailing.",
+		"trailing ",
+		"control\x1f.txt",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := validateExportDisplayName(name); err == nil {
+				t.Fatalf("validateExportDisplayName(%q) returned nil", name)
+			}
+		})
+	}
+
+	for _, name := range []string{"report.final.pdf", "sözleşme 2026.pdf", "computer-notes.txt"} {
+		t.Run("valid_"+name, func(t *testing.T) {
+			if err := validateExportDisplayName(name); err != nil {
+				t.Fatalf("validateExportDisplayName(%q) returned %v", name, err)
+			}
+		})
 	}
 }
 
@@ -169,5 +267,3 @@ func (r *exportTestRepository) GetTagsString(ctx context.Context, documentID int
 func (r *exportTestRepository) GetIndexableDocuments(ctx context.Context) ([]IndexableDocument, error) {
 	return nil, nil
 }
-
-

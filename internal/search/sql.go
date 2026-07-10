@@ -23,9 +23,11 @@ WHERE rowid = ?;
 `
 
 const searchDocumentIDsSQL = `
-SELECT rowid
+SELECT document_fts.rowid
 FROM document_fts
+JOIN documents ON documents.id = document_fts.rowid
 WHERE document_fts MATCH ?
+	AND documents.deleted_at IS NULL
 ORDER BY rank
 LIMIT ?;
 `

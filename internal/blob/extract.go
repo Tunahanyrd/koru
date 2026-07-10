@@ -40,7 +40,11 @@ func (s *Storage) Extract(ctx context.Context, obj StoredObject, dst io.Writer) 
 		reader = teeReader
 	case CompressionZstd:
 		decoder, err := zstd.NewReader(teeReader,
-			zstd.WithDecoderConcurrency(max(1, runtime.NumCPU()/2)))
+			zstd.WithDecoderConcurrency(max(1, runtime.NumCPU()/2)),
+			zstd.WithDecoderLowmem(true),
+			zstd.WithDecoderMaxMemory(256<<20),
+			zstd.WithDecoderMaxWindow(128<<20),
+		)
 		if err != nil {
 			return 0, fmt.Errorf("create zstd decoder: %w", err)
 		}

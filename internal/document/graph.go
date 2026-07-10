@@ -27,4 +27,3 @@ type GraphEdge struct {
 	Kind           GraphEdgeKind `json:"kind"`
 	Reasons        []string      `json:"reasons,omitempty"`
 }
-

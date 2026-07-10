@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- App-icon treatment based on the Koru Logo.ai vector artwork by @btdrws. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" role="img" aria-labelledby="title description">
+  <title id="title">Koru app icon</title>
+  <desc id="description">The Koru document spiral with a restrained green accent on a dark neutral rounded square.</desc>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b2027"/>
+      <stop offset="1" stop-color="#0d1015"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="43%" r="55%">
+      <stop offset="0" stop-color="#46b177" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#46b177" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="24" y="24" width="1032" height="1032" rx="226" fill="url(#tile)" stroke="#46b177" stroke-width="16"/>
+  <rect x="50" y="50" width="980" height="980" rx="202" fill="none" stroke="#eff3f8" stroke-opacity="0.12" stroke-width="4"/>
+  <circle cx="540" cy="510" r="410" fill="url(#halo)"/>
+  <path fill="none" stroke="#eff3f8" stroke-width="77.372" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="10" d="M -0.00146875 -0.0017625 L -0.00146875 215.689644 L 302.826656 406.697456 L 596.584469 204.060737 L 596.584469 -3.439263 L 302.826656 -197.7127 L 96.912594 -49.079888 L 93.928219 161.642769 L 301.420406 294.892769 L 503.619625 151.138862 L 502.619625 47.338081 L 305.549313 -81.513481 L 191.064938 -2.267388 L 190.064938 105.271675 L 299.2915 180.9748 L 402.842281 103.560737" transform="matrix(1, 0, 0, -1, 257.2085, 661.2248)"/>
+  <path fill="#46b177" d="M 557.5 433.09375 L 704.15625 541 L 636.613281 588.402344 L 608.273438 525.316406 Z"/>
+</svg>

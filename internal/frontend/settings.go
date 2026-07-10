@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"gioui.org/app"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -26,8 +27,6 @@ type settingsControls struct {
 	uiScaleDec    widget.Clickable
 	uiScaleReset  widget.Clickable
 	uiScaleInc    widget.Clickable
-	languageEN    widget.Clickable
-	languageTR    widget.Clickable
 	workersDec    widget.Clickable
 	workersInc    widget.Clickable
 	openDataDir   widget.Clickable
@@ -44,6 +43,9 @@ const (
 	settingsCompact settingsLayoutMode = iota
 	settingsMedium
 	settingsWide
+
+	v1InterfaceLanguage       = "English (v1)"
+	settingsHeaderDescription = "Desktop preferences for display, processing, storage, and runtime details."
 )
 
 func (m *model) handleSettingsInput(ctx context.Context, window *app.Window, gtx layout.Context) {
@@ -74,12 +76,6 @@ func (m *model) handleSettingsInput(ctx context.Context, window *app.Window, gtx
 	}
 	if m.settings.uiScaleInc.Clicked(gtx) {
 		m.setUIScalePreference(m.uiScaleValue() + 0.05)
-	}
-	if m.settings.languageEN.Clicked(gtx) {
-		m.setLanguagePreference(languageEnglish)
-	}
-	if m.settings.languageTR.Clicked(gtx) {
-		m.setLanguagePreference(languageTurkish)
 	}
 	if m.settings.workersDec.Clicked(gtx) {
 		m.updateActiveWorkers(ctx, window, m.snapshot.Settings.ActiveWorkers-1)
@@ -140,11 +136,6 @@ func (m *model) setUIScalePreference(scale float32) {
 	m.persistPreferences(fmt.Sprintf("ui scale %.0f%% saved", scale*100))
 }
 
-func (m *model) setLanguagePreference(language uiLanguage) {
-	m.language = language
-	m.persistPreferences("language " + languageName(language) + " saved")
-}
-
 func (m *model) updateActiveWorkers(ctx context.Context, window *app.Window, count int) {
 	if count < 1 {
 		count = 1
@@ -182,7 +173,6 @@ func (m *model) persistPreferences(message string) {
 		ShowAllEdges: m.board.ShowAllEdges,
 		Zoom:         m.board.Zoom,
 		UIScale:      m.uiScaleValue(),
-		Language:     m.language,
 	}); err != nil {
 		m.errText = "save settings: " + err.Error()
 		return
@@ -218,7 +208,7 @@ func (m *model) layoutSettings(gtx layout.Context) layout.Dimensions {
 					case 2:
 						dims = m.settingsSection(gtx, "Storage", "Local data and generated file locations.", m.settingsSectionHeight(mode, "storage"), m.layoutStorageSettings)
 					default:
-						dims = m.settingsSection(gtx, "Language", "Runtime language and regional display format.", m.settingsSectionHeight(mode, "language"), m.layoutLanguageSettings)
+						dims = m.settingsSection(gtx, "Application", "Language and runtime details for this release.", m.settingsSectionHeight(mode, "application"), m.layoutApplicationSettings)
 					}
 					return layout.Inset{Bottom: unit.Dp(14)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 						return dims
@@ -250,6 +240,14 @@ func (m *model) settingsLayoutFor(maxWidth int) (settingsLayoutMode, int) {
 }
 
 func (m *model) logicalUIWidth(px int) int {
+	return m.logicalUIExtent(px)
+}
+
+func (m *model) logicalUIHeight(px int) int {
+	return m.logicalUIExtent(px)
+}
+
+func (m *model) logicalUIExtent(px int) int {
 	scale := m.uiScaleValue() * m.deviceDPScaleValue()
 	if scale <= 0 {
 		return px
@@ -265,8 +263,8 @@ func (m *model) settingsSectionHeight(mode settingsLayoutMode, section string) i
 			return 430
 		case "storage":
 			return 430
-		case "language":
-			return 290
+		case "application":
+			return 230
 		default:
 			return 280
 		}
@@ -276,8 +274,8 @@ func (m *model) settingsSectionHeight(mode settingsLayoutMode, section string) i
 			return 300
 		case "storage":
 			return 320
-		case "language":
-			return 230
+		case "application":
+			return 210
 		default:
 			return 220
 		}
@@ -285,8 +283,8 @@ func (m *model) settingsSectionHeight(mode settingsLayoutMode, section string) i
 		switch section {
 		case "backend":
 			return 250
-		case "language":
-			return 260
+		case "application":
+			return 230
 		default:
 			return 360
 		}
@@ -318,7 +316,7 @@ func (m *model) layoutSettingsGrid(gtx layout.Context) layout.Dimensions {
 						}),
 						layout.Rigid(layout.Spacer{Height: unit.Dp(14)}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return m.settingsSection(gtx, "Language", "Runtime language and regional display format.", m.settingsSectionHeight(settingsWide, "language"), m.layoutLanguageSettings)
+							return m.settingsSection(gtx, "Application", "Language and runtime details for this release.", m.settingsSectionHeight(settingsWide, "application"), m.layoutApplicationSettings)
 						}),
 					)
 				}),
@@ -334,7 +332,7 @@ func (m *model) layoutSettingsHeader(gtx layout.Context) layout.Dimensions {
 		}),
 		layout.Rigid(layout.Spacer{Height: unit.Dp(5)}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return label(gtx, m.theme, "Desktop preferences for display, backend, storage, and language.", unit.Sp(13), palette.muted)
+			return label(gtx, m.theme, settingsHeaderDescription, unit.Sp(13), palette.muted)
 		}),
 		layout.Rigid(layout.Spacer{Height: unit.Dp(4)}.Layout),
 	)
@@ -452,26 +450,21 @@ func (m *model) layoutStorageSettings(gtx layout.Context) layout.Dimensions {
 	)
 }
 
-func (m *model) layoutLanguageSettings(gtx layout.Context) layout.Dimensions {
+func (m *model) layoutApplicationSettings(gtx layout.Context) layout.Dimensions {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return m.settingsRow(gtx, "Interface language", languageName(m.language), func(gtx layout.Context) layout.Dimensions {
-				return m.settingsButtonGroup(gtx,
-					settingButton{Click: &m.settings.languageEN, Text: "English", Width: 82, Active: m.language == languageEnglish, Enabled: true},
-					settingButton{Click: &m.settings.languageTR, Text: "Turkce", Width: 78, Active: m.language == languageTurkish, Enabled: true},
-				)
-			})
+			return m.settingsRow(gtx, "Interface language", v1InterfaceLanguage, nil)
 		}),
 		layout.Rigid(layout.Spacer{Height: unit.Dp(12)}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			value := fmt.Sprintf("%s  %s", runtime.GOOS, m.formatSettingTime(m.snapshot.LoadedAt))
-			return m.settingsRow(gtx, "Regional format", value, nil)
+			return m.settingsRow(gtx, "Runtime snapshot", value, nil)
 		}),
 	)
 }
 
 func (m *model) settingsRow(gtx layout.Context, title, value string, controls layout.Widget) layout.Dimensions {
-	if gtx.Constraints.Max.X < m.ui(640) {
+	if m.settingsRowIsCompact(gtx.Constraints.Max.X) {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return label(gtx, m.theme, title, unit.Sp(13), palette.text)
@@ -480,12 +473,11 @@ func (m *model) settingsRow(gtx layout.Context, title, value string, controls la
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return clippedLabel(gtx, m.theme, value, unit.Sp(12), palette.muted, 1)
 			}),
-			layout.Rigid(layout.Spacer{Height: unit.Dp(8)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				if controls == nil {
 					return layout.Dimensions{}
 				}
-				return controls(gtx)
+				return layout.Inset{Top: unit.Dp(8)}.Layout(gtx, controls)
 			}),
 		)
 	}
@@ -506,11 +498,15 @@ func (m *model) settingsRow(gtx layout.Context, title, value string, controls la
 		}),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			if controls == nil {
-				return clippedLabel(gtx, m.theme, value, unit.Sp(12), palette.muted, 1)
+				return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 0)}
 			}
-			return controls(gtx)
+			return layout.E.Layout(gtx, controls)
 		}),
 	)
+}
+
+func (m *model) settingsRowIsCompact(width int) bool {
+	return m.logicalUIWidth(width) < 420
 }
 
 type settingButton struct {
@@ -598,6 +594,8 @@ func (m *model) settingsStepper(gtx layout.Context, minus, plus *widget.Clickabl
 
 func (m *model) settingsActionButton(gtx layout.Context, click *widget.Clickable, text string, width int, active bool, enabled bool) layout.Dimensions {
 	layoutButton := func(gtx layout.Context) layout.Dimensions {
+		semantic.Button.Add(gtx.Ops)
+		semantic.EnabledOp(enabled).Add(gtx.Ops)
 		size := image.Pt(m.ui(width), m.ui(34))
 		gtx.Constraints = layout.Exact(size)
 		rect := image.Rectangle{Max: size}
@@ -605,30 +603,35 @@ func (m *model) settingsActionButton(gtx layout.Context, click *widget.Clickable
 		fg := palette.text
 		border := palette.border
 		if active {
-			bg = palette.accent
-			fg = palette.sidebarText
-			border = palette.accent
+			bg = palette.cardSelected
+			fg = palette.text
+			border = palette.borderStrong
 		}
 		if !enabled {
 			bg = palette.canvas
-			fg = palette.muted
-			border = palette.border
+			fg = palette.disabledText
+			border = palette.disabledBorder
 		} else if click != nil && click.Pressed() {
 			if active {
-				bg = palette.borderStrong
+				bg = palette.chip
 			} else {
 				bg = palette.accentSoft
 			}
 			border = palette.borderStrong
 		} else if click != nil && click.Hovered() {
 			if active {
-				bg = palette.borderStrong
+				bg = palette.chip
 			} else {
 				bg = palette.cardSelected
 			}
 		}
 		fillRRect(gtx, rect, 8, bg)
-		strokeRRect(gtx, rect, 8, 1, border)
+		borderWidth := 1
+		if enabled && click != nil && gtx.Focused(click) {
+			border = palette.focus
+			borderWidth = 2
+		}
+		strokeRRect(gtx, insetRect(rect, borderWidth-1), 8, borderWidth, border)
 		centerLabelAt(gtx, m.theme, rect, text, unit.Sp(13), fg)
 		return layout.Dimensions{Size: size}
 	}
@@ -638,19 +641,7 @@ func (m *model) settingsActionButton(gtx layout.Context, click *widget.Clickable
 	return click.Layout(gtx, layoutButton)
 }
 
-func languageName(language uiLanguage) string {
-	switch language {
-	case languageTurkish:
-		return "Turkce"
-	default:
-		return "English"
-	}
-}
-
 func (m *model) formatSettingTime(value time.Time) string {
-	if m.language == languageTurkish {
-		return value.Local().Format("02.01.2006 15:04")
-	}
 	return value.Local().Format("2006-01-02 15:04")
 }
 

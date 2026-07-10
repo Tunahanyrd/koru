@@ -25,6 +25,7 @@ const defaultBoardName = "main"
 
 type Config struct {
 	DataDir        string
+	Version        string
 	Dialogs        DialogService
 	Explorer       FileExplorer
 	Opener         FileOpener

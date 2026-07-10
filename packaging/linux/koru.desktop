@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Koru
+GenericName=Personal Document Board
+Comment=Keep, search, and connect personal documents locally
+Exec=koru desktop --foreground
+TryExec=koru
+Icon=koru
+Terminal=false
+Categories=Office;
+Keywords=documents;archive;search;ocr;local-first;
+StartupNotify=true
+StartupWMClass=Koru

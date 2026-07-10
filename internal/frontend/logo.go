@@ -44,6 +44,10 @@ var koruLogoFillSource = []f32.Point{
 }
 
 func drawKoruLogo(gtx layout.Context, rect image.Rectangle, col color.NRGBA) {
+	drawKoruLogoColors(gtx, rect, col, col)
+}
+
+func drawKoruLogoColors(gtx layout.Context, rect image.Rectangle, strokeColor, fillColor color.NRGBA) {
 	strokePoints, fillPoints, stroke, ok := koruLogoLayout(rect)
 	if !ok {
 		return
@@ -54,7 +58,7 @@ func drawKoruLogo(gtx layout.Context, rect image.Rectangle, col color.NRGBA) {
 	for _, point := range strokePoints[1:] {
 		path.LineTo(point)
 	}
-	paint.FillShape(gtx.Ops, col, clip.Stroke{
+	paint.FillShape(gtx.Ops, strokeColor, clip.Stroke{
 		Path:  path.End(),
 		Width: stroke,
 	}.Op())
@@ -67,7 +71,7 @@ func drawKoruLogo(gtx layout.Context, rect image.Rectangle, col color.NRGBA) {
 			fill.LineTo(point)
 		}
 		fill.Close()
-		paint.FillShape(gtx.Ops, col, clip.Outline{Path: fill.End()}.Op())
+		paint.FillShape(gtx.Ops, fillColor, clip.Outline{Path: fill.End()}.Op())
 	}
 }
 

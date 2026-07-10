@@ -21,6 +21,7 @@ import (
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
+	"gioui.org/io/semantic"
 	"gioui.org/io/system"
 	"gioui.org/io/transfer"
 	"gioui.org/layout"
@@ -38,9 +39,9 @@ func Run(ctx context.Context, cfg Config) error {
 		window := new(app.Window)
 		cfg.ClientChrome = shouldUseClientChrome()
 		options := []app.Option{
-			app.Title("Koru"),
-			app.Size(unit.Dp(1280), unit.Dp(820)),
-			app.MinSize(unit.Dp(960), unit.Dp(640)),
+			app.Title("Koru — Local Document Workspace"),
+			app.Size(unit.Dp(1360), unit.Dp(860)),
+			app.MinSize(unit.Dp(900), unit.Dp(620)),
 		}
 		if cfg.ClientChrome {
 			options = append(options, app.Decorated(false))
@@ -181,6 +182,17 @@ func (m *model) handleInput(ctx context.Context, window *app.Window, gtx layout.
 			return m.controller.ImportWithDialog(ctx)
 		})
 	}
+	if m.onboardingImport.Clicked(gtx) {
+		m.startControllerAction(ctx, window, "importing documents", true, func(ctx context.Context) (string, error) {
+			return m.controller.ImportWithDialog(ctx)
+		})
+	}
+	if m.emptyClear.Clicked(gtx) {
+		m.search.SetText("")
+		m.filterTag = ""
+		m.ensureSelection()
+		m.status = "Filters cleared"
+	}
 	if m.docsImport.Clicked(gtx) {
 		m.startControllerAction(ctx, window, "importing documents", true, func(ctx context.Context) (string, error) {
 			return m.controller.ImportWithDialog(ctx)
@@ -238,7 +250,7 @@ func (m *model) handleInput(ctx context.Context, window *app.Window, gtx layout.
 	}
 	if m.aboutGitHub.Clicked(gtx) {
 		m.startControllerAction(ctx, window, "opening GitHub", false, func(ctx context.Context) (string, error) {
-			return m.controller.OpenExternal(ctx, "https://github.com/tunahanyrd")
+			return m.controller.OpenExternal(ctx, "https://github.com/Tunahanyrd/koru")
 		})
 	}
 	if m.aboutLinkedIn.Clicked(gtx) {
@@ -1668,10 +1680,11 @@ func colorWithAlpha(col color.NRGBA, alpha uint8) color.NRGBA {
 
 func (m *model) layoutAppBody(gtx layout.Context) layout.Dimensions {
 	fillRect(gtx, image.Rectangle{Max: gtx.Constraints.Max}, palette.appBg)
+	shell := m.shellLayoutFor(gtx.Constraints.Max.X)
 
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			width := m.ui(224)
+			width := shell.SidebarWidth
 			gtx.Constraints.Min.X = width
 			gtx.Constraints.Max.X = width
 			return m.layoutSidebar(gtx)
@@ -1680,7 +1693,7 @@ func (m *model) layoutAppBody(gtx layout.Context) layout.Dimensions {
 			return m.layoutMain(gtx)
 		}),
 	}
-	if m.showInspector() {
+	if shell.ShowInspector {
 		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			width := m.inspectorWidth(gtx.Constraints.Max.X)
 			gtx.Constraints.Min.X = width
@@ -1690,6 +1703,23 @@ func (m *model) layoutAppBody(gtx layout.Context) layout.Dimensions {
 	}
 	dims := layout.Flex{Axis: layout.Horizontal}.Layout(gtx, children...)
 	return dims
+}
+
+type shellLayout struct {
+	SidebarWidth  int
+	ShowInspector bool
+}
+
+func (m *model) shellLayoutFor(totalWidth int) shellLayout {
+	logicalWidth := m.logicalUIWidth(totalWidth)
+	sidebarWidth := m.ui(216)
+	if logicalWidth < 1120 {
+		sidebarWidth = m.ui(184)
+	}
+	return shellLayout{
+		SidebarWidth:  sidebarWidth,
+		ShowInspector: m.showInspector() && logicalWidth >= 1240,
+	}
 }
 
 func (m *model) inspectorWidth(totalWidth int) int {
@@ -1731,19 +1761,19 @@ func (m *model) layoutClientChrome(gtx layout.Context) layout.Dimensions {
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				size := image.Pt(gtx.Constraints.Max.X, m.ui(28))
 				rect := image.Rectangle{Max: size}
-				leftCenterLabelAt(gtx, m.theme, rect, 0, "Koru", unit.Sp(13), palette.sidebarText)
+				leftCenterLabelAt(gtx, m.theme, rect, 0, "Koru  ·  Local workspace", unit.Sp(12), palette.sidebarText)
 				return layout.Dimensions{Size: size}
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return m.chromeButton(gtx, &m.chromeMin, "-", system.ActionMinimize)
+				return m.chromeButton(gtx, &m.chromeMin, "–", system.ActionMinimize)
 			}),
 			layout.Rigid(layout.Spacer{Width: unit.Dp(6)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return m.chromeButton(gtx, &m.chromeMax, "[]", system.ActionMaximize)
+				return m.chromeButton(gtx, &m.chromeMax, "□", system.ActionMaximize)
 			}),
 			layout.Rigid(layout.Spacer{Width: unit.Dp(6)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return m.chromeButton(gtx, &m.chromeClose, "x", system.ActionClose)
+				return m.chromeButton(gtx, &m.chromeClose, "×", system.ActionClose)
 			}),
 		)
 	})
@@ -1755,6 +1785,8 @@ func chromeDragEnabled() bool {
 
 func (m *model) chromeButton(gtx layout.Context, click *widget.Clickable, text string, action system.Action) layout.Dimensions {
 	return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		semantic.Button.Add(gtx.Ops)
+		semantic.DescriptionOp(chromeActionDescription(action)).Add(gtx.Ops)
 		size := image.Pt(m.ui(34), m.ui(28))
 		gtx.Constraints = layout.Exact(size)
 		rect := image.Rectangle{Max: size}
@@ -1765,15 +1797,31 @@ func (m *model) chromeButton(gtx layout.Context, click *widget.Clickable, text s
 		} else if click.Hovered() {
 			if action == system.ActionClose {
 				bg = palette.danger
-				fg = palette.sidebarText
+				fg = palette.onAccent
 			} else {
 				bg = palette.sidebarAlt
 			}
 		}
 		fillRRect(gtx, rect, 7, bg)
+		if gtx.Focused(click) {
+			strokeRRect(gtx, insetRect(rect, 1), 6, 2, palette.focus)
+		}
 		centerLabelAt(gtx, m.theme, rect, text, unit.Sp(15), fg)
 		return layout.Dimensions{Size: size}
 	})
+}
+
+func chromeActionDescription(action system.Action) string {
+	switch action {
+	case system.ActionMinimize:
+		return "Minimize window"
+	case system.ActionMaximize:
+		return "Maximize window"
+	case system.ActionClose:
+		return "Close window"
+	default:
+		return "Window action"
+	}
 }
 
 func (m *model) showInspector() bool {
@@ -1783,102 +1831,174 @@ func (m *model) showInspector() bool {
 func (m *model) layoutSidebar(gtx layout.Context) layout.Dimensions {
 	fillRect(gtx, image.Rectangle{Max: gtx.Constraints.Max}, palette.sidebar)
 	fillRect(gtx, image.Rect(gtx.Constraints.Max.X-1, 0, gtx.Constraints.Max.X, gtx.Constraints.Max.Y), palette.sidebarAlt)
+	dense := m.logicalUIHeight(gtx.Constraints.Max.Y) < 600
+	inset := layout.Inset{Top: unit.Dp(16), Bottom: unit.Dp(14), Left: unit.Dp(14), Right: unit.Dp(14)}
+	if dense {
+		inset = layout.Inset{Top: unit.Dp(8), Bottom: unit.Dp(8), Left: unit.Dp(10), Right: unit.Dp(10)}
+	}
 
-	return layout.UniformInset(unit.Dp(18)).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+	return inset.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		children := []layout.FlexChild{
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return m.layoutSidebarBrand(gtx)
+				return m.layoutSidebarBrand(gtx, dense)
 			}),
-			layout.Rigid(layout.Spacer{Height: unit.Dp(28)}.Layout),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(10)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				children := make([]layout.FlexChild, 0, len(navItems))
-				for _, item := range navItems {
-					item := item
-					children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return m.nav[item].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							bg := palette.sidebar
-							fg := palette.sidebarMuted
-							if item == m.activeNav {
-								bg = palette.sidebarAlt
-								fg = palette.sidebarText
-							}
-							rect := image.Rectangle{Max: image.Pt(gtx.Constraints.Max.X, m.ui(42))}
-							fillRRect(gtx, rect, 8, bg)
-							if item == m.activeNav {
-								fillRRect(gtx, image.Rect(0, m.ui(8), m.ui(4), m.ui(34)), 2, palette.accent)
-							}
-							leftCenterLabelAt(gtx, m.theme, rect, m.ui(14), string(item), unit.Sp(14), fg)
-							return layout.Dimensions{Size: rect.Max}
-						})
+				sections := make([]layout.FlexChild, 0, len(navSections)*2)
+				for index, section := range navSections {
+					section := section
+					if index > 0 {
+						gap := unit.Dp(9)
+						if dense {
+							gap = unit.Dp(4)
+						}
+						sections = append(sections, layout.Rigid(layout.Spacer{Height: gap}.Layout))
+					}
+					sections = append(sections, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return m.layoutSidebarNavSection(gtx, section, dense)
 					}))
-					children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(4)}.Layout))
 				}
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, sections...)
 			}),
-			layout.Rigid(layout.Spacer{Height: unit.Dp(26)}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return m.layoutStats(gtx)
-			}),
+		}
+		if !dense {
+			children = append(children,
+				layout.Rigid(layout.Spacer{Height: unit.Dp(14)}.Layout),
+				layout.Rigid(m.layoutWorkspaceSummary),
+			)
+		}
+		children = append(children,
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				return layout.Dimensions{Size: gtx.Constraints.Min}
 			}),
+			layout.Rigid(m.layoutSidebarFooter),
 		)
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	})
 }
 
-func (m *model) layoutSidebarBrand(gtx layout.Context) layout.Dimensions {
-	logoSize := image.Pt(m.ui(58), m.ui(58))
+func (m *model) layoutSidebarNavSection(gtx layout.Context, section navSection, dense bool) layout.Dimensions {
+	children := make([]layout.FlexChild, 0, len(section.Items)*2+2)
+	if !dense {
+		children = append(children,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return label(gtx, m.theme, section.Label, unit.Sp(10), palette.sidebarMuted)
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(5)}.Layout),
+		)
+	}
+	for index, item := range section.Items {
+		item := item
+		if index > 0 {
+			children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(2)}.Layout))
+		}
+		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			click := m.nav[item]
+			return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				semantic.Button.Add(gtx.Ops)
+				semantic.SelectedOp(item == m.activeNav).Add(gtx.Ops)
+				bg := palette.sidebar
+				fg := palette.sidebarMuted
+				if item == m.activeNav {
+					bg = palette.sidebarAlt
+					fg = palette.sidebarText
+				} else if click.Hovered() {
+					bg = colorWithAlpha(palette.sidebarAlt, 150)
+					fg = palette.sidebarText
+				}
+				rowHeight := 36
+				fontSize := unit.Sp(13)
+				if dense {
+					rowHeight = 30
+					fontSize = unit.Sp(12)
+				}
+				rect := image.Rectangle{Max: image.Pt(gtx.Constraints.Max.X, m.ui(rowHeight))}
+				fillRRect(gtx, rect, 8, bg)
+				if item == m.activeNav {
+					fillRRect(gtx, image.Rect(0, m.ui(7), m.ui(3), m.ui(rowHeight-7)), 2, palette.accent)
+				}
+				border := color.NRGBA{}
+				width := 0
+				if gtx.Focused(click) {
+					border = palette.focus
+					width = 2
+				}
+				if width > 0 {
+					strokeRRect(gtx, insetRect(rect, 1), 7, width, border)
+				}
+				leftCenterLabelAt(gtx, m.theme, rect, m.ui(12), string(item), fontSize, fg)
+				return layout.Dimensions{Size: rect.Max}
+			})
+		}))
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+}
+
+func (m *model) layoutSidebarBrand(gtx layout.Context, dense bool) layout.Dimensions {
+	logoSide := 48
+	if dense {
+		logoSide = 34
+	}
+	logoSize := image.Pt(m.ui(logoSide), m.ui(logoSide))
 	return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			drawKoruLogo(gtx, image.Rectangle{Max: logoSize}, palette.sidebarText)
+			drawKoruLogo(gtx, image.Rectangle{Max: logoSize}, palette.accent)
 			return layout.Dimensions{Size: logoSize}
 		}),
-		layout.Rigid(layout.Spacer{Width: unit.Dp(14)}.Layout),
+		layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			if dense {
+				return label(gtx, m.theme, "Koru", unit.Sp(19), palette.sidebarText)
+			}
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return label(gtx, m.theme, "Koru", unit.Sp(24), palette.sidebarText)
+					return label(gtx, m.theme, "Koru", unit.Sp(22), palette.sidebarText)
 				}),
 				layout.Rigid(layout.Spacer{Height: unit.Dp(4)}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return clippedLabel(gtx, m.theme, "local-first document board", unit.Sp(11), palette.sidebarMuted, 2)
+					return clippedLabel(gtx, m.theme, "Local document workspace", unit.Sp(10), palette.sidebarMuted, 2)
 				}),
 			)
 		}),
 	)
 }
 
-func (m *model) layoutStats(gtx layout.Context) layout.Dimensions {
-	visible := m.visibleDocuments()
-	filter := "layout " + string(m.board.Layout)
-	if m.filterTag != "" {
-		filter = "tag " + m.filterTag
+func (m *model) layoutWorkspaceSummary(gtx layout.Context) layout.Dimensions {
+	size := image.Pt(gtx.Constraints.Max.X, m.ui(84))
+	gtx.Constraints = layout.Exact(size)
+	rect := image.Rectangle{Max: size}
+	fillRRect(gtx, rect, 10, palette.sidebarAlt)
+	strokeRRect(gtx, rect, 10, 1, palette.border)
+	healthText := "Local data healthy"
+	healthColor := palette.success
+	if findings := len(m.snapshot.Health.Issues); findings > 0 {
+		healthText = fmt.Sprintf("%d findings need review", findings)
+		healthColor = palette.warn
 	}
-	stats := []string{
-		fmt.Sprintf("%d documents", len(m.snapshot.Documents)),
-		fmt.Sprintf("%d visible", len(visible)),
-		fmt.Sprintf("%d trash", len(m.snapshot.Trash)),
-		fmt.Sprintf("%d tags", len(m.snapshot.Tags)),
-		fmt.Sprintf("%d graph edges", countVisibleEdges(m.snapshot.Graph, visibleDocumentSet(visible))),
-		fmt.Sprintf("%d jobs", len(m.snapshot.Jobs)),
-		fmt.Sprintf("%d health issues", len(m.snapshot.Health.Issues)),
-		filter,
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return label(gtx, m.theme, "WORKSPACE", unit.Sp(11), palette.sidebarMuted)
+	return layout.Inset{Top: unit.Dp(11), Bottom: unit.Dp(10), Left: unit.Dp(11), Right: unit.Dp(11)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return clippedLabel(gtx, m.theme, fmt.Sprintf("%d documents  ·  %d tags", len(m.snapshot.Documents), len(m.snapshot.Tags)), unit.Sp(12), palette.sidebarText, 1)
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(7)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return clippedLabel(gtx, m.theme, healthText, unit.Sp(11), healthColor, 1)
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(6)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return clippedLabel(gtx, m.theme, "On-device workspace", unit.Sp(10), palette.sidebarMuted, 1)
+			}),
+		)
+	})
+}
+
+func (m *model) layoutSidebarFooter(gtx layout.Context) layout.Dimensions {
+	return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			return label(gtx, m.theme, "LOCAL-FIRST", unit.Sp(9), palette.sidebarMuted)
 		}),
-		layout.Rigid(layout.Spacer{Height: unit.Dp(8)}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			children := make([]layout.FlexChild, 0, len(stats))
-			for _, stat := range stats {
-				stat := stat
-				children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return label(gtx, m.theme, stat, unit.Sp(13), palette.sidebarText)
-				}))
-				children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(6)}.Layout))
-			}
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+			return label(gtx, m.theme, "v"+m.version, unit.Sp(10), palette.sidebarText)
 		}),
 	)
 }
@@ -1940,9 +2060,15 @@ func (m *model) layoutToolbar(gtx layout.Context) layout.Dimensions {
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				rect := image.Rectangle{Max: image.Pt(gtx.Constraints.Max.X, m.ui(46))}
 				fillRRect(gtx, rect, 9, palette.panel)
-				strokeRRect(gtx, rect, 9, 1, palette.border)
+				border := palette.border
+				borderWidth := 1
+				if gtx.Focused(&m.search) {
+					border = palette.focus
+					borderWidth = 2
+				}
+				strokeRRect(gtx, rect, 9, borderWidth, border)
 				return layout.Inset{Top: unit.Dp(8), Bottom: unit.Dp(8), Left: unit.Dp(14), Right: unit.Dp(14)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					editor := material.Editor(m.theme, &m.search, "Search documents, tags, content")
+					editor := material.Editor(m.theme, &m.search, "Search names, tags, or document text  /")
 					editor.TextSize = unit.Sp(15)
 					editor.Color = palette.text
 					editor.HintColor = palette.muted
@@ -1966,7 +2092,7 @@ func (m *model) layoutToolbar(gtx layout.Context) layout.Dimensions {
 		children = append(children,
 			layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return m.toolbarButton(gtx, &m.importBtn, "Import", 82, true, true)
+				return m.toolbarButton(gtx, &m.importBtn, "Add files", 94, true, true)
 			}),
 		)
 		if maxWidth >= m.ui(500) {
@@ -1986,7 +2112,9 @@ func (m *model) layoutToolbar(gtx layout.Context) layout.Dimensions {
 }
 
 func (m *model) toolbarButton(gtx layout.Context, click *widget.Clickable, text string, width int, primary bool, enabled bool) layout.Dimensions {
-	return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	layoutButton := func(gtx layout.Context) layout.Dimensions {
+		semantic.Button.Add(gtx.Ops)
+		semantic.EnabledOp(enabled).Add(gtx.Ops)
 		size := image.Pt(m.ui(width), m.ui(40))
 		gtx.Constraints = layout.Exact(size)
 		rect := image.Rectangle{Max: size}
@@ -1995,15 +2123,15 @@ func (m *model) toolbarButton(gtx layout.Context, click *widget.Clickable, text 
 		border := palette.border
 		if primary {
 			bg = palette.accent
-			fg = palette.sidebarText
+			fg = palette.onAccent
 			border = palette.accent
 		} else {
 			bg = palette.panelAlt
 		}
 		if !enabled {
 			bg = palette.canvas
-			fg = palette.muted
-			border = palette.border
+			fg = palette.disabledText
+			border = palette.disabledBorder
 		} else if click.Pressed() {
 			if primary {
 				bg = palette.borderStrong
@@ -2019,14 +2147,25 @@ func (m *model) toolbarButton(gtx layout.Context, click *widget.Clickable, text 
 			}
 		}
 		fillRRect(gtx, rect, 8, bg)
-		strokeRRect(gtx, rect, 8, 1, border)
+		borderWidth := 1
+		if enabled && click != nil && gtx.Focused(click) {
+			border = palette.focus
+			borderWidth = 2
+		}
+		strokeRRect(gtx, insetRect(rect, borderWidth-1), 8, borderWidth, border)
 		centerLabelAt(gtx, m.theme, rect, text, unit.Sp(14), fg)
 		return layout.Dimensions{Size: size}
-	})
+	}
+	if click == nil || !enabled {
+		return layoutButton(gtx)
+	}
+	return click.Layout(gtx, layoutButton)
 }
 
 func (m *model) dangerButton(gtx layout.Context, click *widget.Clickable, text string, width int, enabled bool) layout.Dimensions {
 	layoutButton := func(gtx layout.Context) layout.Dimensions {
+		semantic.Button.Add(gtx.Ops)
+		semantic.EnabledOp(enabled).Add(gtx.Ops)
 		size := image.Pt(m.ui(width), m.ui(40))
 		gtx.Constraints = layout.Exact(size)
 		rect := image.Rectangle{Max: size}
@@ -2035,18 +2174,23 @@ func (m *model) dangerButton(gtx layout.Context, click *widget.Clickable, text s
 		border := palette.dangerSoft
 		if !enabled {
 			bg = palette.canvas
-			fg = palette.muted
-			border = palette.border
+			fg = palette.disabledText
+			border = palette.disabledBorder
 		} else if click != nil && click.Pressed() {
 			bg = palette.danger
-			fg = palette.sidebarText
+			fg = palette.onAccent
 			border = palette.danger
 		} else if click != nil && click.Hovered() {
 			bg = palette.dangerSoft
 			border = palette.danger
 		}
 		fillRRect(gtx, rect, 8, bg)
-		strokeRRect(gtx, rect, 8, 1, border)
+		borderWidth := 1
+		if enabled && click != nil && gtx.Focused(click) {
+			border = palette.focus
+			borderWidth = 2
+		}
+		strokeRRect(gtx, insetRect(rect, borderWidth-1), 8, borderWidth, border)
 		centerLabelAt(gtx, m.theme, rect, text, unit.Sp(14), fg)
 		return layout.Dimensions{Size: size}
 	}
@@ -2067,8 +2211,7 @@ func (m *model) layoutBoard(gtx layout.Context) layout.Dimensions {
 	visible := m.visibleDocuments()
 	if len(visible) == 0 {
 		m.lastNodes = nil
-		labelAt(gtx, m.theme, m.ui(40), m.ui(52), "No documents match this workspace view.", unit.Sp(18), palette.muted)
-		m.layoutBoardControls(gtx, rect)
+		m.layoutBoardEmptyState(gtx, rect)
 		return layout.Dimensions{Size: rect.Max}
 	}
 
@@ -2101,6 +2244,86 @@ func (m *model) layoutBoard(gtx layout.Context) layout.Dimensions {
 	m.layoutBoardControls(gtx, rect)
 
 	return layout.Dimensions{Size: rect.Max}
+}
+
+func (m *model) layoutBoardEmptyState(gtx layout.Context, root image.Rectangle) layout.Dimensions {
+	panel := centeredRect(root, image.Pt(m.ui(560), m.ui(304)), m.ui(24))
+	if panel.Empty() {
+		return layout.Dimensions{Size: root.Size()}
+	}
+	defer op.Offset(panel.Min).Push(gtx.Ops).Pop()
+	gtx.Constraints = layout.Exact(panel.Size())
+	local := image.Rectangle{Max: panel.Size()}
+	shadow := local.Add(image.Pt(0, m.ui(7)))
+	fillRRect(gtx, shadow, m.ui(18), palette.shadow)
+	fillRRect(gtx, local, m.ui(18), palette.panel)
+	strokeRRect(gtx, local, m.ui(18), 1, palette.border)
+
+	hasDocuments := len(m.snapshot.Documents) > 0
+	title := "Build your local document workspace"
+	description := "Drop files anywhere in Koru or choose files from your computer. Originals stay on this device."
+	cta := "Add your first files"
+	click := &m.onboardingImport
+	footnote := "PDF · images · office files · text"
+	if hasDocuments {
+		title = "Nothing matches this view"
+		description = "Your documents are still here. Clear the active search or tag filter to return to the full board."
+		cta = "Clear filters"
+		click = &m.emptyClear
+		footnote = fmt.Sprintf("%d documents in this workspace", len(m.snapshot.Documents))
+	}
+
+	layout.Inset{Top: unit.Dp(25), Bottom: unit.Dp(22), Left: unit.Dp(30), Right: unit.Dp(30)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				size := image.Pt(m.ui(54), m.ui(54))
+				drawKoruLogo(gtx, image.Rectangle{Max: size}, palette.accent)
+				return layout.Dimensions{Size: size}
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(15)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return clippedLabel(gtx, m.theme, title, unit.Sp(21), palette.text, 1)
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(10)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				gtx.Constraints.Max.X = m.ui(450)
+				return clippedLabel(gtx, m.theme, description, unit.Sp(13), palette.muted, 2)
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(18)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				width := 154
+				if !hasDocuments {
+					width = 164
+				}
+				return m.toolbarButton(gtx, click, cta, width, true, true)
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(12)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return clippedLabel(gtx, m.theme, footnote, unit.Sp(11), palette.muted, 1)
+			}),
+		)
+	})
+	return layout.Dimensions{Size: root.Size()}
+}
+
+func centeredRect(root image.Rectangle, preferred image.Point, margin int) image.Rectangle {
+	if root.Empty() || preferred.X <= 0 || preferred.Y <= 0 {
+		return image.Rectangle{}
+	}
+	maxWidth := root.Dx() - 2*margin
+	maxHeight := root.Dy() - 2*margin
+	if maxWidth <= 0 || maxHeight <= 0 {
+		return image.Rectangle{}
+	}
+	if preferred.X > maxWidth {
+		preferred.X = maxWidth
+	}
+	if preferred.Y > maxHeight {
+		preferred.Y = maxHeight
+	}
+	x := root.Min.X + (root.Dx()-preferred.X)/2
+	y := root.Min.Y + (root.Dy()-preferred.Y)/2
+	return image.Rect(x, y, x+preferred.X, y+preferred.Y)
 }
 
 func (m *model) layoutBoardControls(gtx layout.Context, rect image.Rectangle) {
@@ -2253,7 +2476,7 @@ func (m *model) layoutAbout(gtx layout.Context) layout.Dimensions {
 							}),
 							layout.Rigid(layout.Spacer{Height: unit.Dp(4)}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return label(gtx, m.theme, "local-first document board", unit.Sp(15), palette.muted)
+								return label(gtx, m.theme, "Desktop-first · local-first document workspace", unit.Sp(14), palette.muted)
 							}),
 						)
 					}),
@@ -2268,7 +2491,7 @@ func (m *model) layoutAbout(gtx layout.Context) layout.Dimensions {
 }
 
 func (m *model) aboutPanel(gtx layout.Context) layout.Dimensions {
-	size := image.Pt(gtx.Constraints.Max.X, m.ui(346))
+	size := image.Pt(gtx.Constraints.Max.X, m.ui(360))
 	gtx.Constraints = layout.Exact(size)
 	rect := image.Rectangle{Max: size}
 	fillRRect(gtx, rect, 10, palette.panel)
@@ -2277,41 +2500,41 @@ func (m *model) aboutPanel(gtx layout.Context) layout.Dimensions {
 	layout.UniformInset(unit.Dp(22)).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return label(gtx, m.theme, "About", unit.Sp(20), palette.text)
+				return label(gtx, m.theme, "Koru Desktop", unit.Sp(20), palette.text)
 			}),
 			layout.Rigid(layout.Spacer{Height: unit.Dp(8)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return clippedLabel(gtx, m.theme, "Koru keeps personal documents searchable, taggable, recoverable, and local. The desktop app is built around a separate board surface for visual document placement.", unit.Sp(14), palette.muted, 3)
+				return clippedLabel(gtx, m.theme, "A private desktop workspace for collecting, searching, arranging, and recovering personal documents without sending originals to a cloud service.", unit.Sp(14), palette.muted, 3)
 			}),
 			layout.Rigid(layout.Spacer{Height: unit.Dp(24)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return m.aboutFactRow(gtx, "Developer", "tunahanyrd")
+				return m.aboutFactRow(gtx, "Version", "v"+m.version)
 			}),
 			layout.Rigid(layout.Spacer{Height: unit.Dp(10)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return m.aboutFactRow(gtx, "GitHub", "github.com/tunahanyrd")
+				return m.aboutFactRow(gtx, "Storage", "Local, on this device")
 			}),
 			layout.Rigid(layout.Spacer{Height: unit.Dp(10)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return m.aboutFactRow(gtx, "LinkedIn", "linkedin.com/in/tunahanyrd")
+				return m.aboutFactRow(gtx, "Source", "github.com/Tunahanyrd/koru")
 			}),
 			layout.Rigid(layout.Spacer{Height: unit.Dp(10)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return m.aboutFactRow(gtx, "Logo", "vector artwork by Instagram @btdrws")
+				return m.aboutFactRow(gtx, "Logo", "Vector artwork by @btdrws")
 			}),
 			layout.Rigid(layout.Spacer{Height: unit.Dp(24)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return m.aboutLinkButton(gtx, &m.aboutGitHub, "Open GitHub", 132)
+						return m.aboutLinkButton(gtx, &m.aboutGitHub, "View repository", 140)
 					}),
 					layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return m.aboutLinkButton(gtx, &m.aboutLinkedIn, "Open LinkedIn", 146)
+						return m.aboutLinkButton(gtx, &m.aboutLinkedIn, "Developer profile", 144)
 					}),
 					layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return m.aboutLinkButton(gtx, &m.aboutInstagram, "Open Instagram", 158)
+						return m.aboutLinkButton(gtx, &m.aboutInstagram, "Logo artist", 118)
 					}),
 				)
 			}),
@@ -2336,6 +2559,7 @@ func (m *model) aboutFactRow(gtx layout.Context, key, value string) layout.Dimen
 
 func (m *model) aboutLinkButton(gtx layout.Context, click *widget.Clickable, text string, width int) layout.Dimensions {
 	return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		semantic.Button.Add(gtx.Ops)
 		size := image.Pt(m.ui(width), m.ui(42))
 		gtx.Constraints = layout.Exact(size)
 		rect := image.Rectangle{Max: size}
@@ -2348,7 +2572,12 @@ func (m *model) aboutLinkButton(gtx layout.Context, click *widget.Clickable, tex
 			bg = palette.cardSelected
 		}
 		fillRRect(gtx, rect, 8, bg)
-		strokeRRect(gtx, rect, 8, 1, border)
+		borderWidth := 1
+		if gtx.Focused(click) {
+			border = palette.focus
+			borderWidth = 2
+		}
+		strokeRRect(gtx, insetRect(rect, borderWidth-1), 8, borderWidth, border)
 		centerLabelAt(gtx, m.theme, rect, text, unit.Sp(14), palette.text)
 		return layout.Dimensions{Size: size}
 	})
@@ -2375,7 +2604,7 @@ func (m *model) layoutTrash(gtx layout.Context) layout.Dimensions {
 				return layout.Inset{Bottom: unit.Dp(7)}.Layout(gtx, m.trashTableHeader)
 			case 2:
 				if count == 0 {
-					return m.emptyTablePanel(gtx, "Trash is empty.")
+					return m.emptyContentPanel(gtx, "Trash is empty", "Soft-deleted documents will stay recoverable here until you remove them permanently.", 132)
 				}
 			}
 			card := m.snapshot.Trash[index-2]
@@ -2439,8 +2668,19 @@ func (m *model) trashTableRow(gtx layout.Context, card DocumentCard) layout.Dime
 	size := image.Pt(gtx.Constraints.Max.X, rowHeight)
 	gtx.Constraints = layout.Exact(size)
 	rect := image.Rectangle{Max: size}
+	click := m.trashRows[card.Document.ID]
+	if click == nil {
+		click = new(widget.Clickable)
+		m.trashRows[card.Document.ID] = click
+	}
+	border := palette.border
+	borderWidth := 1
+	if gtx.Focused(click) {
+		border = palette.focus
+		borderWidth = 2
+	}
 	fillRRect(gtx, rect, 9, palette.panel)
-	strokeRRect(gtx, rect, 9, 1, palette.border)
+	strokeRRect(gtx, insetRect(rect, borderWidth-1), 9, borderWidth, border)
 
 	deleted := "-"
 	if card.Document.DeletedAt != nil {
@@ -2462,12 +2702,8 @@ func (m *model) trashTableRow(gtx layout.Context, card DocumentCard) layout.Dime
 	return layout.Inset{Top: unit.Dp(10), Bottom: unit.Dp(9), Left: unit.Dp(12), Right: unit.Dp(10)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				click := m.trashRows[card.Document.ID]
-				if click == nil {
-					click = new(widget.Clickable)
-					m.trashRows[card.Document.ID] = click
-				}
 				return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					semantic.Button.Add(gtx.Ops)
 					gtx.Constraints.Min.X = gtx.Constraints.Max.X
 					return m.trashTableColumns(gtx, values, palette.text, false)
 				})
@@ -2525,32 +2761,19 @@ func (m *model) layoutDocumentTable(gtx layout.Context, cards []DocumentCard) la
 	return layout.UniformInset(unit.Dp(22)).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		children := []layout.FlexChild{
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return label(gtx, m.theme, "Documents", unit.Sp(22), palette.text)
-							}),
-							layout.Rigid(layout.Spacer{Height: unit.Dp(4)}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return label(gtx, m.theme, fmt.Sprintf("%d visible rows", len(cards)), unit.Sp(12), palette.muted)
-							}),
-						)
-					}),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return m.toolbarButton(gtx, &m.docsImport, "Import", 82, true, true)
-					}),
-				)
-			}),
-			layout.Rigid(layout.Spacer{Height: unit.Dp(16)}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return m.documentTableHeader(gtx)
 			}),
 			layout.Rigid(layout.Spacer{Height: unit.Dp(7)}.Layout),
 		}
 		if len(cards) == 0 {
 			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return m.emptyTablePanel(gtx, "No documents match this view.")
+				title := "No documents yet"
+				caption := "Use Add files or drop files anywhere in Koru to start your local library."
+				if len(m.snapshot.Documents) > 0 {
+					title = "No matching documents"
+					caption = "Adjust the search or active tag filter to see the rest of your library."
+				}
+				return m.emptyContentPanel(gtx, title, caption, 132)
 			}))
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 		}
@@ -2602,14 +2825,24 @@ func (m *model) documentTableRow(gtx layout.Context, card DocumentCard) layout.D
 	size := image.Pt(gtx.Constraints.Max.X, rowHeight)
 	gtx.Constraints = layout.Exact(size)
 	rect := image.Rectangle{Max: size}
+	click := m.docRows[card.Document.ID]
+	if click == nil {
+		click = new(widget.Clickable)
+		m.docRows[card.Document.ID] = click
+	}
 	bg := palette.panel
 	border := palette.border
+	borderWidth := 1
 	if card.Document.ID == m.selected {
 		bg = palette.cardSelected
 		border = palette.borderStrong
 	}
+	if gtx.Focused(click) {
+		border = palette.focus
+		borderWidth = 2
+	}
 	fillRRect(gtx, rect, 9, bg)
-	strokeRRect(gtx, rect, 9, 1, border)
+	strokeRRect(gtx, insetRect(rect, borderWidth-1), 9, borderWidth, border)
 
 	values := documentTableValues{
 		ID:       fmt.Sprintf("#%d", card.Document.ID),
@@ -2633,12 +2866,8 @@ func (m *model) documentTableRow(gtx layout.Context, card DocumentCard) layout.D
 	return layout.Inset{Top: unit.Dp(9), Bottom: unit.Dp(8), Left: unit.Dp(12), Right: unit.Dp(10)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				click := m.docRows[card.Document.ID]
-				if click == nil {
-					click = new(widget.Clickable)
-					m.docRows[card.Document.ID] = click
-				}
 				return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					semantic.Button.Add(gtx.Ops)
 					gtx.Constraints.Min.X = gtx.Constraints.Max.X
 					return m.documentTableColumns(gtx, values, palette.text, false)
 				})
@@ -2652,7 +2881,8 @@ func (m *model) documentTableRow(gtx layout.Context, card DocumentCard) layout.D
 					}),
 					layout.Rigid(layout.Spacer{Width: unit.Dp(8)}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return m.toolbarButton(gtx, m.docOCRBtns[card.Document.ID], "Re-OCR", 78, false, documentOCRable(card.Document))
+						enabled := documentOCRable(card.Document)
+						return m.toolbarButton(gtx, m.docOCRBtns[card.Document.ID], "Re-OCR", 78, false, enabled)
 					}),
 				)
 			}),
@@ -2725,6 +2955,26 @@ func (m *model) emptyTablePanel(gtx layout.Context, text string) layout.Dimensio
 	strokeRRect(gtx, rect, 9, 1, palette.border)
 	return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return label(gtx, m.theme, text, unit.Sp(13), palette.muted)
+	})
+}
+
+func (m *model) emptyContentPanel(gtx layout.Context, title, caption string, height int) layout.Dimensions {
+	size := image.Pt(gtx.Constraints.Max.X, m.ui(height))
+	gtx.Constraints = layout.Exact(size)
+	rect := image.Rectangle{Max: size}
+	fillRRect(gtx, rect, 12, palette.panel)
+	strokeRRect(gtx, rect, 12, 1, palette.border)
+	fillRRect(gtx, image.Rect(m.ui(18), m.ui(20), m.ui(22), size.Y-m.ui(20)), 2, palette.accent)
+	return layout.Inset{Top: unit.Dp(28), Bottom: unit.Dp(24), Left: unit.Dp(42), Right: unit.Dp(28)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return clippedLabel(gtx, m.theme, title, unit.Sp(17), palette.text, 1)
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(8)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return clippedLabel(gtx, m.theme, caption, unit.Sp(12), palette.muted, 2)
+			}),
+		)
 	})
 }
 
@@ -2985,17 +3235,46 @@ func (m *model) boardContentContext(gtx layout.Context) layout.Context {
 func (m *model) layoutStatus(gtx layout.Context) layout.Dimensions {
 	fillRect(gtx, image.Rectangle{Max: image.Pt(gtx.Constraints.Max.X, m.ui(34))}, palette.panel)
 	fillRect(gtx, image.Rect(0, 0, gtx.Constraints.Max.X, 1), palette.border)
-	msg := m.status
+	msg := statusDisplayText(m.status)
 	col := palette.muted
+	dot := palette.success
 	if m.errText != "" {
-		msg = m.errText
+		msg = statusDisplayText(m.errText)
 		col = palette.danger
+		dot = palette.danger
 	} else if m.busy {
 		col = palette.accent
+		dot = palette.accent
 	}
 	return layout.Inset{Top: unit.Dp(8), Bottom: unit.Dp(6), Left: unit.Dp(14), Right: unit.Dp(14)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return label(gtx, m.theme, msg, unit.Sp(12), col)
+		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				size := image.Pt(m.ui(7), m.ui(7))
+				fillRRect(gtx, image.Rectangle{Max: size}, size.X/2, dot)
+				return layout.Dimensions{Size: size}
+			}),
+			layout.Rigid(layout.Spacer{Width: unit.Dp(8)}.Layout),
+			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+				return clippedLabel(gtx, m.theme, msg, unit.Sp(12), col, 1)
+			}),
+			layout.Rigid(layout.Spacer{Width: unit.Dp(14)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return label(gtx, m.theme, "ON DEVICE  ·  v"+m.version, unit.Sp(10), palette.muted)
+			}),
+		)
 	})
+}
+
+func statusDisplayText(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "Workspace ready"
+	}
+	for index, first := range value {
+		width := len(string(first))
+		return strings.ToUpper(string(first)) + value[index+width:]
+	}
+	return "Workspace ready"
 }
 
 func (m *model) layoutCommandOverlay(gtx layout.Context) layout.Dimensions {
@@ -3026,7 +3305,8 @@ func (m *model) layoutCommandOverlay(gtx layout.Context) layout.Dimensions {
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				rect := image.Rectangle{Max: image.Pt(gtx.Constraints.Max.X, m.ui(44))}
 				fillRRect(gtx, rect, 8, palette.panelAlt)
-				strokeRect(gtx, rect, 1, palette.border)
+				border, borderWidth := interactiveBorder(gtx, &m.command, palette.border)
+				strokeRRect(gtx, insetRect(rect, borderWidth-1), 8, borderWidth, border)
 				return layout.Inset{Top: unit.Dp(8), Bottom: unit.Dp(8), Left: unit.Dp(12), Right: unit.Dp(12)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					editor := material.Editor(m.theme, &m.command, ":")
 					editor.TextSize = unit.Sp(15)
@@ -3210,7 +3490,8 @@ func (m *model) layoutRestoreDialogOverlay(gtx layout.Context) layout.Dimensions
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				rect := image.Rectangle{Max: image.Pt(gtx.Constraints.Max.X, m.ui(44))}
 				fillRRect(gtx, rect, 8, palette.panelAlt)
-				strokeRRect(gtx, rect, 8, 1, palette.border)
+				border, borderWidth := interactiveBorder(gtx, &m.restore.Target, palette.border)
+				strokeRRect(gtx, insetRect(rect, borderWidth-1), 8, borderWidth, border)
 				return layout.Inset{Top: unit.Dp(8), Bottom: unit.Dp(8), Left: unit.Dp(12), Right: unit.Dp(12)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					editor := material.Editor(m.theme, &m.restore.Target, "Folder path")
 					editor.TextSize = unit.Sp(14)
@@ -3315,6 +3596,8 @@ func (m *model) restoreBackupChoice(gtx layout.Context, backup BackupEntry) layo
 		m.restore.BackupClicks[backup.Path] = click
 	}
 	return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		semantic.Button.Add(gtx.Ops)
+		semantic.SelectedOp(m.restore.BackupPath == backup.Path).Add(gtx.Ops)
 		size := image.Pt(gtx.Constraints.Max.X, m.ui(48))
 		gtx.Constraints = layout.Exact(size)
 		rect := image.Rectangle{Max: size}
@@ -3327,7 +3610,8 @@ func (m *model) restoreBackupChoice(gtx layout.Context, backup BackupEntry) layo
 			bg = palette.chip
 		}
 		fillRRect(gtx, rect, 8, bg)
-		strokeRRect(gtx, rect, 8, 1, border)
+		border, borderWidth := interactiveBorder(gtx, click, border)
+		strokeRRect(gtx, insetRect(rect, borderWidth-1), 8, borderWidth, border)
 		return layout.Inset{Top: unit.Dp(8), Bottom: unit.Dp(7), Left: unit.Dp(12), Right: unit.Dp(12)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
@@ -3380,7 +3664,8 @@ func (m *model) layoutMoveDataDialogOverlay(gtx layout.Context) layout.Dimension
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				rect := image.Rectangle{Max: image.Pt(gtx.Constraints.Max.X, m.ui(44))}
 				fillRRect(gtx, rect, 8, palette.panelAlt)
-				strokeRRect(gtx, rect, 8, 1, palette.border)
+				border, borderWidth := interactiveBorder(gtx, &m.moveDialog.Target, palette.border)
+				strokeRRect(gtx, insetRect(rect, borderWidth-1), 8, borderWidth, border)
 				return layout.Inset{Top: unit.Dp(8), Bottom: unit.Dp(8), Left: unit.Dp(12), Right: unit.Dp(12)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					editor := material.Editor(m.theme, &m.moveDialog.Target, "New data folder")
 					editor.TextSize = unit.Sp(14)
@@ -3467,7 +3752,8 @@ func (m *model) layoutTagDialogOverlay(gtx layout.Context) layout.Dimensions {
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				rect := image.Rectangle{Max: image.Pt(gtx.Constraints.Max.X, m.ui(46))}
 				fillRRect(gtx, rect, 8, palette.panelAlt)
-				strokeRRect(gtx, rect, 8, 1, palette.border)
+				border, borderWidth := interactiveBorder(gtx, &m.tagDialog.Editor, palette.border)
+				strokeRRect(gtx, insetRect(rect, borderWidth-1), 8, borderWidth, border)
 				return layout.Inset{Top: unit.Dp(8), Bottom: unit.Dp(8), Left: unit.Dp(12), Right: unit.Dp(12)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					editor := material.Editor(m.theme, &m.tagDialog.Editor, "Tag name")
 					editor.TextSize = unit.Sp(15)
@@ -3595,6 +3881,7 @@ func (m *model) removableTagChip(gtx layout.Context, text string) layout.Dimensi
 		m.tagDialog.Removals[text] = click
 	}
 	return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		semantic.Button.Add(gtx.Ops)
 		labelText := truncate(text, 14) + " x"
 		size := image.Pt(m.tagChipWidth(labelText), m.ui(30))
 		gtx.Constraints = layout.Exact(size)
@@ -3608,7 +3895,8 @@ func (m *model) removableTagChip(gtx layout.Context, text string) layout.Dimensi
 			bg = palette.cardSelected
 		}
 		fillRRect(gtx, rect, 7, bg)
-		strokeRRect(gtx, rect, 7, 1, border)
+		border, borderWidth := interactiveBorder(gtx, click, border)
+		strokeRRect(gtx, insetRect(rect, borderWidth-1), 7, borderWidth, border)
 		centerLabelAt(gtx, m.theme, rect, labelText, unit.Sp(11), palette.text)
 		return layout.Dimensions{Size: size}
 	})
@@ -3621,6 +3909,7 @@ func (m *model) suggestedTagChip(gtx layout.Context, text string) layout.Dimensi
 		m.tagDialog.Suggestions[text] = click
 	}
 	return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		semantic.Button.Add(gtx.Ops)
 		size := image.Pt(m.tagChipWidth(text), m.ui(30))
 		gtx.Constraints = layout.Exact(size)
 		rect := image.Rectangle{Max: size}
@@ -3633,7 +3922,8 @@ func (m *model) suggestedTagChip(gtx layout.Context, text string) layout.Dimensi
 			bg = palette.cardSelected
 		}
 		fillRRect(gtx, rect, 7, bg)
-		strokeRRect(gtx, rect, 7, 1, border)
+		border, borderWidth := interactiveBorder(gtx, click, border)
+		strokeRRect(gtx, insetRect(rect, borderWidth-1), 7, borderWidth, border)
 		centerLabelAt(gtx, m.theme, rect, truncate(text, 16), unit.Sp(11), palette.text)
 		return layout.Dimensions{Size: size}
 	})

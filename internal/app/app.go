@@ -18,6 +18,10 @@ func Run(args []string) error {
 	case "serve":
 		return commandNotImplemented("serve")
 
+	case "version", "--version":
+		fmt.Println(versionLine())
+		return nil
+
 	case "desktop", "gio":
 		return runDesktop(args[1:])
 
@@ -70,6 +74,7 @@ func printHelp() error {
 
 Usage:
   koru serve
+  koru version
   koru desktop [flags]
   koru work [flags]
   koru import <path>

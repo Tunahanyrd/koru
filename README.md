@@ -1,101 +1,121 @@
-# Koru
+<p align="center">
+  <img src="assets/brand/koru-app-icon.svg" alt="Koru app icon" width="132" height="132">
+</p>
 
-Koru is a small local-first personal document store.
+<h1 align="center">Koru</h1>
 
-It keeps original document bytes in a filesystem-backed blob store and keeps
-metadata in SQLite. The first goal is reliability: import a file, store it once,
-find it again, and export it back without depending on a cloud service.
+<p align="center">
+  <strong>A desktop-first, local-first board for the documents that matter.</strong><br>
+  Import files, find text and OCR results, connect related records visually,<br>
+  and keep the original bytes under your control.
+</p>
 
-The current product direction is a tag-driven, searchable document archive
-rather than a folder-heavy file manager. The CLI remains the automation surface,
-and the Gio desktop UI is now wired on top of the same local storage core for
-board, document, trash, backup, status, and settings workflows.
+<p align="center">
+  <a href="https://github.com/Tunahanyrd/koru/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Tunahanyrd/koru/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="#desktop-release-candidate"><img alt="Desktop release candidate" src="https://img.shields.io/badge/desktop-Linux_%7C_Windows_%7C_macOS_RC-596b75"></a>
+  <a href="https://go.dev/"><img alt="Built with Go" src="https://img.shields.io/badge/built_with-Go-00ADD8?logo=go&amp;logoColor=white"></a>
+</p>
 
-## Current Status
+<p align="center">
+  <a href="RELEASE_NOTES.md">v1 release-candidate notes</a> ·
+  <a href="https://github.com/Tunahanyrd/koru/issues">Report an issue</a>
+</p>
 
-The current worktree is the post-`v0.4` desktop candidate: reliability tools are
-wired into the CLI and the desktop frontend is active for the main local
-workflows.
+---
 
-Branding note: the Koru mark is vector artwork by Instagram `@btdrws`. The
-desktop uses a white, transparent-background version of the mark in the dark
-sidebar.
+Koru is a native Gio workspace for invoices, contracts, certificates, scans,
+notes, and other personal records. The desktop app is the primary interface;
+the CLI exposes the same local storage core for scripts and maintenance.
 
-The core loop is implemented:
+## What the v1 candidate gives you
 
-- `koru import <path>` stores a document.
-- `koru list` shows imported documents.
-- `koru search <query>` searches indexed document metadata and text-like file
-  contents.
-- `koru export <document-id> [out-dir]` restores a document.
-- `koru delete <document-id>` soft-deletes a document.
-- `koru restore <document-id>` restores a soft-deleted document.
-- Blobs are content-addressed by SHA-256 of the original bytes.
-- Stored blob bytes are hashed separately.
-- Export verifies both stored bytes and restored original bytes.
-- Export refuses to overwrite existing files unless `--overwrite` is passed.
-- Automatic MIME-aware compression is supported, with explicit `none` and
-  `zstd` modes available.
-- Duplicate imports share one physical blob but create separate document records.
-- Duplicate display names become `name.ext`, `name (1).ext`, `name (2).ext`.
-- Plain text-like files are indexed during import.
-- SQLite FTS5 backs document search.
-- PDF/text/image OCR extraction code exists, with PDFium and Tesseract support.
-- Tags can be added, removed, listed, filtered, and searched after tag changes.
-- OCR jobs run through the background worker and store derived OCR text.
-- `koru doctor` checks local storage health and can repair explicit safe cases.
-- `koru backup create` and `koru backup restore` support local recovery flows.
-- `koru desktop` launches the Gio document board as a detached desktop app.
-- The desktop UI supports import, drag-and-drop import, document open/export,
-  tag edits, soft-delete, trash restore, backup/restore, quick doctor status,
-  settings, and board layout modes.
+| | Capability |
+| --- | --- |
+| **Desktop workspace** | A focused dark shell with grouped navigation, a pannable and zoomable document board, table view, inspector, responsive layouts, and accessible interaction states. |
+| **Local search** | SQLite FTS5 over document names, tags, text-like files, PDF text layers, and OCR output. |
+| **Recoverable originals** | Content-addressed storage, MIME-aware compression, SHA-256 deduplication, and stored/source hash verification during export. |
+| **Everyday workflow** | File picker and drag-and-drop import, open/export actions, tags, soft-delete, Trash restore, backups, status, and settings. |
+| **Automation** | CLI commands for import, search, export, tags, graph output, OCR, health checks, backup, and restore. |
 
-Some pieces are intentionally still early:
+Koru has no accounts or cloud dependency. It does **not** provide encryption,
+cloud sync, sharing, collaboration, or mobile apps. The library, filenames,
+metadata, tags, search index, and OCR text are stored locally in plaintext.
 
-- `serve`, thumbnails, native packaging, and cloud/sync workflows are not wired yet.
-- Encryption is modeled in metadata but not implemented.
+## Desktop release candidate
 
-## Quick Start
+The v1 desktop bundles are release candidates, not published public binary
+releases. Do not rely on a v1.0.0 download URL until that release appears on
+the repository's
+[Releases page](https://github.com/Tunahanyrd/koru/releases). The remaining
+distribution gates are recorded under
+[Distribution licensing status](#distribution-licensing-status).
 
-```bash
-go build -o ./bin/koru ./cmd/koru
+Once a cleared Linux bundle is published, its user-level installer will place
+the binary in <code>${XDG_BIN_HOME:-$HOME/.local/bin}</code>, register an XDG
+desktop launcher, and install the scalable icon. It does not remove or modify
+an existing Koru library. It can then be launched from the application menu or
+by running:
 
-./bin/koru desktop
-./bin/koru desktop --foreground
-./bin/koru import ./README.md
-./bin/koru list
-./bin/koru search README
-./bin/koru search -limit 10 reliability
-./bin/koru export 1 ./out
-./bin/koru export 1 ./out --overwrite
-./bin/koru delete 1
-./bin/koru list --trash
-./bin/koru restore 1
-./bin/koru ocr -lang tur+eng -max-pages 1 ./scan.pdf
-```
+~~~bash
+koru desktop
+~~~
 
-By default Koru writes local data under:
+The release workflow is prepared to publish:
 
-```text
+- <code>koru-v1.0.0-linux-amd64.tar.gz</code>, with the Linux user installer.
+- <code>koru-v1.0.0-windows-amd64.zip</code>, as a portable Windows bundle.
+- <code>koru-v1.0.0-macos-arm64.zip</code> and
+  <code>koru-v1.0.0-macos-amd64.zip</code>, as portable macOS bundles.
+
+The Linux candidate targets glibc-based distributions on <code>amd64</code> and
+requires glibc 2.34 or newer, an X11 or Wayland desktop session, and working
+OpenGL/EGL or Vulkan desktop libraries. It is built on Ubuntu 22.04. Windows
+and macOS packages are portable archives, not signed installers.
+
+Tesseract is optional. Install it with the language packs you intend to use for
+image OCR:
+
+~~~bash
+# Ubuntu / Debian
+sudo apt install tesseract-ocr tesseract-ocr-eng tesseract-ocr-tur
+
+# Fedora
+sudo dnf install tesseract tesseract-langpack-eng tesseract-langpack-tur
+~~~
+
+## Quick start
+
+Drop files onto the desktop window or use the import button. Arrange cards on
+the Board, switch between layout modes, search or filter the library, and select
+a document to open, export, tag, or move it to Trash.
+
+Koru uses a <code>.koru</code> directory relative to the process working
+directory unless you pass <code>--data-dir</code>. A typical library contains:
+
+~~~text
 .koru/
   koru.db
   blobs/
+  derived/
   tmp/
-```
+~~~
 
-You can use another data directory:
+Use an explicit location when you want a stable library path:
 
-```bash
-koru import -data-dir ~/.local/share/koru ./contract.pdf
-koru list -data-dir ~/.local/share/koru
-koru search -data-dir ~/.local/share/koru contract
-koru export -data-dir ~/.local/share/koru 1 ./out
-koru delete -data-dir ~/.local/share/koru 1
-```
+~~~bash
+koru desktop --data-dir "$HOME/Documents/Koru Library"
+koru import --data-dir "$HOME/Documents/Koru Library" ./contract.pdf
+koru search --data-dir "$HOME/Documents/Koru Library" --limit 10 contract
+koru export --data-dir "$HOME/Documents/Koru Library" 1 ./exports
+~~~
 
-## Commands
+## CLI
 
-```text
+Common commands:
+
+~~~text
+koru version
+koru desktop [flags]
 koru import [flags] <path>
 koru list [flags]
 koru search [flags] <query>
@@ -105,178 +125,149 @@ koru restore [flags] <document-id>
 koru tag add [flags] <document-id> <tag>
 koru tag remove [flags] <document-id> <tag>
 koru tag list [flags] <document-id>
-koru desktop [flags]
-koru gio [flags]
+koru graph [flags]
 koru ocr [flags] <pdf>
 koru work [flags]
-koru doctor
-koru backup create <path>
-koru backup restore <backup-path> <target-data-dir>
-koru serve
-```
-
-Currently implemented:
-
-```text
-koru import
-koru list
-koru search
-koru export
-koru delete
-koru restore
-koru tag add
-koru tag remove
-koru tag list
-koru desktop
-koru gio
-koru ocr
-koru doctor
-koru backup create
-koru backup restore
-koru work
-```
-
-Not wired yet:
-
-```text
-koru serve
-```
-
-Useful flags:
-
-```text
-koru import --compression auto|none|zstd --compression-level 3 <path>
-koru list --limit 50 --offset 0
-koru list --trash
-koru list --all
-koru list --tag okul
-koru search -limit 20 <query>
-koru export <document-id> [out-dir] --overwrite
-koru desktop --foreground
-koru ocr --lang tur+eng --max-pages 1 --otsu <pdf>
-koru doctor --full --repair-derived --prune-orphans
-koru backup create ./backup.tar.gz --mode archive
-koru backup restore ./backup.tar.gz ./restored-data
-```
-
-## Search
-
-Search uses SQLite FTS5.
-
-The first version indexes document metadata and plain text-like file contents
-during import. This means files such as Markdown, plain text, JSON, XML, YAML,
-and TOML can be searched by their contents immediately after import.
-
-PDF and image imports are queued for OCR. `koru work` runs the background
-worker, stores extracted OCR text as compressed derived data, and updates the
-FTS index when extraction succeeds.
+koru doctor [flags]
+koru backup create [flags] <path>
+koru backup restore [flags] <backup-path> <target-data-dir>
+~~~
 
 Examples:
 
-```bash
-koru search invoice
-koru search -limit 5 contract
-koru search "README (1)"
-```
+~~~bash
+LIBRARY="$HOME/Documents/Koru Library"
 
-Empty searches and no-result searches exit successfully.
+koru import --data-dir "$LIBRARY" ./contract.pdf
+koru list --data-dir "$LIBRARY"
+koru list --data-dir "$LIBRARY" --trash
+koru search --data-dir "$LIBRARY" --limit 20 contract
+koru tag add --data-dir "$LIBRARY" 1 important
+koru export --data-dir "$LIBRARY" 1 ./exports
+koru delete --data-dir "$LIBRARY" 1
+koru restore --data-dir "$LIBRARY" 1
+koru graph --data-dir "$LIBRARY" --json
+koru doctor --data-dir "$LIBRARY" --full
+koru backup create --data-dir "$LIBRARY" ./koru-backup.tar.gz
+~~~
 
-## Trash
+PDF and image imports create background OCR jobs. The desktop starts background
+workers with the app. For a headless library, run:
 
-Delete is currently a soft delete.
+~~~bash
+koru work --data-dir "$LIBRARY"
+~~~
 
-```bash
-koru delete 12
-koru list --trash
-koru restore 12
-koru list --all
-```
+## Reliability boundary
 
-Soft-deleted documents are hidden from the default list. The blob file is not
-physically removed by delete, because duplicate document records can share one
-physical blob. A later doctor/cleanup workflow should handle safe pruning.
+Koru separates original byte streams from user-facing document records. Equal
+imports can share one physical blob while retaining separate names, tags, and
+board positions.
 
-## Design Shape
+Each blob records two hashes:
 
-Koru separates physical bytes from user-facing documents:
-
-```text
-blobs
-  one row per unique original byte stream
-
-documents
-  one row per imported user-visible document
-```
-
-Importing the same file twice creates two document rows that point at the same
-blob:
-
-```text
-documents:
-  README.md      -> blob_id 1
-  README (1).md  -> blob_id 1
-
-blobs:
-  id 1 -> compressed content-addressed bytes
-```
-
-The original document bytes are the source of truth. SQLite stores metadata,
-paths, hashes, and indexes. OCR text, thumbnails, previews, search rows, and job
-state are derived or operational data.
-
-If a document is edited later, it should point at a new blob instead of mutating
-the old one.
-
-## Integrity Model
-
-Koru stores two hashes for each blob:
-
-```text
+~~~text
 source_sha256 = sha256(original bytes)
 stored_sha256 = sha256(stored blob bytes)
-```
+~~~
 
-`source_sha256` identifies the original byte stream and is used for
-deduplication.
+Export verifies both the stored representation and the restored original.
+Overwrite export stages and verifies the replacement before publishing it.
+Normal search excludes soft-deleted documents. Backup creation rejects targets
+that overlap protected live database, blob, or derived-data paths. Stored zstd
+extraction uses a bounded decoder to avoid accepting an unbounded memory window.
 
-`stored_sha256` verifies the stored blob file under `.koru/blobs`.
+<code>koru doctor</code> provides explicit quick/full checks and repair modes.
+Backup and restore remain local recovery tools; they are not encrypted and
+should be protected like the source library.
 
-On export, Koru verifies both:
+## Build from source
 
-- the stored blob bytes still match `stored_sha256`
-- the restored original bytes still match `source_sha256`
+Install the Go version declared in [go.mod](go.mod). Linux desktop builds need
+the Gio X11, Wayland, EGL, Vulkan, and WebP development packages:
 
-If verification fails, export removes the partial output file and returns an
-error.
+~~~bash
+# Ubuntu / Debian
+sudo apt update
+sudo apt install \
+  gcc pkg-config \
+  libegl1-mesa-dev libgles2-mesa-dev libvulkan-dev \
+  libwayland-dev libx11-dev libx11-xcb-dev libxcursor-dev \
+  libxfixes-dev libxi-dev libxinerama-dev libxkbcommon-dev \
+  libxkbcommon-x11-dev libxrandr-dev libxxf86vm-dev libwebp-dev
+~~~
 
-## Repository Layout
+Build and run:
 
-```text
-cmd/koru/           binary entrypoint
-internal/app/       CLI command wiring
-internal/blob/      content-addressed blob storage and extraction
-internal/backup/    local backup creation and restore
-internal/doctor/    storage health checks and explicit repair actions
-internal/document/  document domain model and import/export service
-internal/frontend/  Gio desktop frontend
-internal/job/       background job model
+~~~bash
+go build -trimpath -o ./bin/koru ./cmd/koru
+./bin/koru version
+./bin/koru desktop --foreground
+~~~
+
+## Tests and quality gates
+
+~~~bash
+gofmt -w ./cmd ./internal
+go vet ./...
+go test ./... -count=1
+go test -race ./... -count=1
+bash integration/run_all.sh
+(cd third_party/gio && go test ./... -count=1)
+bash scripts/test-collect-licenses.sh
+~~~
+
+CI runs the same Linux build, static checks, repository tests, race detector,
+integration suite, and local Gio fork tests.
+
+## Distribution licensing status
+
+Koru source code is licensed under the GNU General Public License, version 3
+only (`GPL-3.0-only`); see [LICENSE](LICENSE). The Koru logo, app icon, and
+brand artwork—including encoded vector path data embedded in source—are
+expressly excluded from that source-code license. They are all rights reserved
+by `@btdrws`. Anyone may install, run, back up, and redistribute an unmodified
+official Koru distribution with the terms and attribution intact. Standalone
+use, modification, rebranding, and incorporation into another project require
+prior written permission. A distributed fork must remove the protected assets
+and embedded vector coordinates and use its own identity; see
+[the brand asset terms](assets/brand/REDISTRIBUTION.md).
+
+The packaging script includes the project license, the separate brand terms,
+recursively discovered license/notice/patent files from the Go dependency tree,
+and the Go toolchain license and patent grant. Public binary publication remains
+blocked until all of the following are supplied and reviewed for the exact
+embedded PDFium WebAssembly payload:
+
+- the matching transitive license and notice inventory;
+- the exact PDFium source revision, source archive hash, and reproducible build
+  provenance bound to the embedded WASM hash; and
+- a completed GPL corresponding-source review confirming how recipients obtain
+  the complete source needed for the distributed object code.
+
+The manual release workflow verifies a hashed manifest for those inputs. No
+placeholder manifest or notice file is treated as release clearance.
+
+## Project layout
+
+~~~text
+cmd/koru/           binary entry point
+internal/app/       CLI and desktop launch wiring
+internal/frontend/  native Gio desktop interface
+internal/document/  document domain services
+internal/blob/      content-addressed blob storage
+internal/store/     SQLite schema and repositories
 internal/search/    SQLite FTS5 index
-internal/ocr/       PDFium/Tesseract OCR pipeline
-internal/store/     SQLite connection, schema, and persistence packages
-third_party/gio/    local Gio fork used for external desktop drag-and-drop
+internal/ocr/       PDFium and Tesseract extraction
+internal/job/       background OCR workers
+internal/doctor/    storage health checks
+internal/backup/    local backup and restore
+third_party/gio/    local Gio fork for desktop drag-and-drop
+packaging/linux/    Linux desktop bundle
 assets/brand/       vector brand assets
 docs/               product and technical design notes
-```
+~~~
 
-## Development
-
-```bash
-go test ./...
-go build -o ./bin/koru ./cmd/koru
-```
-
-If the shell cannot write to the default Go build cache, use:
-
-```bash
-GOCACHE=/tmp/koru-go-cache go test ./...
-```
+The Koru mark is original vector artwork by Instagram
+[@btdrws](https://www.instagram.com/btdrws) and is governed by the separate
+[brand asset terms](assets/brand/REDISTRIBUTION.md).

@@ -1,128 +1,158 @@
-# Document Board & Visual Canvas Design
+# Document Board Design
 
-Koru is moving away from the traditional, rigid file explorer grid. The desktop
-experience centers around a visual document board where documents live as
-interactive nodes and relationships are mapped as explicit or derived edges.
+The Board is Koru's primary desktop workspace. It gives local records spatial
+context without turning the application into a folder tree or pretending that
+unimplemented AI relationships exist.
 
-This turns document archiving into an active visual workspace for research, case
-management, personal history, or contract tracking.
+## v1.0.0 implementation status
 
-## Implementation Status
+Available in the Gio desktop app:
 
-Implemented in the Gio desktop app:
+- document cards backed by real library state;
+- pan, zoom, selection, and drag repositioning;
+- persisted positions in `board_nodes`;
+- free, auto, cluster, radial, and inbox layouts;
+- search and tag filtering;
+- implicit shared-tag edges;
+- automatic semantic edges from a local title-word overlap heuristic;
+- rendering support for stored manual edges;
+- selected-node edge focus for dense boards;
+- desktop drag-and-drop import;
+- document table and selected-document inspector; and
+- open, export, tag, re-OCR, soft-delete, and Trash workflows around the board.
 
-- board canvas with document cards
-- pan and zoom
-- click selection
-- drag to reposition cards
-- persisted board positions
-- search and tag filtering
-- layout modes: free, auto, cluster, radial, inbox
-- shared-tag and graph edge rendering
-- selected-node edge focus for dense graphs
-- drag-and-drop file import
-- inspector and document table side views
+Not implemented in v1.0.0:
 
-Still future work:
+- visual thumbnail generation;
+- an authoring UI for manual links;
+- embedding-based similarity generation;
+- group frames; and
+- a rich relationship/thread inspector.
 
-- generated thumbnails
-- manual link creation UI
-- semantic embedding pipeline
-- group frames
-- rich thread inspector
-- generated app icon sizes and installer packaging
+The renderer can distinguish known edge kinds. The v1 `semantic` edge is a
+simple, fully local title-word overlap heuristic; it is not an embedding model
+or a claim of meaning-aware search.
+
+## Visual model
 
 ```mermaid
-graph TD
-    subgraph "Infinite Canvas (Whiteboard)"
-        DocA["[Doc 1] Contract.pdf\n(Active Node)"]
-        DocB["[Doc 2] Invoice_May.pdf\n(Active Node)"]
-        DocC["[Doc 3] Email_Thread.txt\n(Active Node)"]
-        
-        %% Edges
-        DocA -->|Manual Link - Red Thread| DocC
-        DocA -.->|Shared Tag: #work - Yellow Thread| DocB
-        DocC == "AI Semantic Similarity - Green Thread" ==> DocB
-    end
-    
-    style DocA fill:#1e1e2e,stroke:#cba6f7,stroke-width:2px,color:#cdd6f4
-    style DocB fill:#1e1e2e,stroke:#89b4fa,stroke-width:2px,color:#cdd6f4
-    style DocC fill:#1e1e2e,stroke:#a6e3a1,stroke-width:2px,color:#cdd6f4
+graph LR
+    Contract["Contract.pdf\n#home"]
+    Invoice["Invoice.pdf\n#home #paid"]
+    Note["Notes.md\n#research"]
+
+    Contract -.->|shared tag: home| Invoice
 ```
 
----
+Cards expose identity and useful state rather than simulated paper previews:
 
-## 1. Core Concepts
+- title and file type;
+- processing/ready/failed status;
+- tags and size;
+- available text preview; and
+- actions in the surrounding toolbar, table, and inspector.
 
-### The Canvas
-- **Large Space**: A zoomable, pannable 2D surface.
-- **Visual Grid**: A subtle dot-grid background that keeps empty states
-  oriented without looking like a file manager.
-- **Physical Drag-and-Drop**: Users can drop local files onto the window to
-  import them.
+Until generated thumbnails ship, metadata and verified extracted text are the
+honest preview surface.
 
-### Document Nodes (Cards)
-Every document is represented as a card containing:
-- **Header**: File type, title, and key metadata.
-- **Body**: Status, tags, size, and preview text where available.
-- **Actions**: Open, export, tag, re-OCR, soft-delete, and restore through
-  the surrounding UI.
+## Interaction rules
 
-### Relationship Threads (Edges)
-Threads visualize the connections between documents. They are color-coded and can be filtered or toggled on/off to reduce clutter:
+### Navigation
 
-| Thread Type | Visual Style | Logic / Source | Purpose |
-| :--- | :--- | :--- | :--- |
-| **Manual Links** | Red solid line | Stored `document_links` | Explicit connections like "this receipt belongs to this contract." |
-| **Tag Overlaps** | Amber dashed line | Auto-generated when cards share one or more tags | Grouping related topics naturally without folders. |
-| **Semantic Links** | Green dotted line | Future local embeddings / cosine similarity | Discovering hidden connections. |
+The desktop navigation has three stable groups:
 
----
+```text
+LIBRARY    Board · Documents · Trash
+WORKSPACE  Status · Backups
+KORU       Settings · About
+```
 
-## 2. Canvas Interactions & UX
+Each destination appears once. Board and Documents share search and selection;
+Trash and destructive actions remain visibly separate.
 
-- **Pinning & Freezing**: By default, new documents land in an "Inbox" or at a clean default coordinate. Users can "pin" cards to fix their position on the canvas or let them float organically.
-- **Auto Layouts**: Existing layout modes avoid nondeterministic physics. A
-  deterministic similarity layout is preferred over force-directed animation for
-  now.
-- **Thread Inspector**: Clicking on a thread highlights the relationship details (e.g. "Shares tag #invoice", "Semantic score: 92%").
-- **Group Frames**: Draw a boundary box (frame) around a group of cards to name the group (e.g., "Tax Season 2026", "Apartment Search").
+### Canvas
 
----
+- Dragging a card changes its stored board position.
+- Dragging empty space pans the viewport.
+- Zoom controls change the viewport without changing document data.
+- Dropping local file paths imports them and shows drop feedback.
+- Layout modes are deterministic so the board does not continuously move under
+  the user.
+- Search and tag filters hide non-matching cards without deleting positions.
+- Text search and tag filters operate on the loaded desktop snapshot.
 
-## 3. Database Schema Evolution
+### Empty and loading states
 
-To support manual connections between documents, we will extend the SQLite schema. Tag-based and semantic links can be derived at runtime or stored in operational indices, but manual user links must be permanent.
+The first-run board explains file picker and drag-and-drop import. Filtered
+empty states offer a clear-filter action. Koru does not create sample documents
+or fake activity to make these states look populated.
+
+### Selection and actions
+
+Selection is shared by the board, document table, toolbar, and inspector.
+Actions must operate on a real selected document and surface failure rather
+than silently changing only local UI state.
+
+Delete remains a soft-delete action. Documents can be restored from the
+dedicated Trash view; physical cleanup remains an explicit maintenance concern
+outside the active Board.
+
+## Relationship types
+
+| Kind | v1 visual treatment | v1 source | Authoring status |
+| --- | --- | --- | --- |
+| Shared tag | Amber/dashed | Derived from overlapping tags | Automatic |
+| Manual | Red/solid | Stored `document_links` row | No desktop authoring UI |
+| Semantic | Green/dotted | Local significant title-word overlap | Automatic heuristic |
+
+The distinction between storage and generation is deliberate. Manual rows can
+already be represented by the schema and graph DTO, while the future UI must
+define labels, direction, duplicate behavior, and deletion. A future
+embedding-based mode must be fully local and clearly distinguished from the v1
+title heuristic.
+
+## Persisted schema
 
 ```sql
--- Represents an explicit user-drawn connection between two documents
 CREATE TABLE IF NOT EXISTS document_links (
     id INTEGER PRIMARY KEY,
-    source_document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
-    target_document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
-    description TEXT, -- e.g., "receipt for", "replies to"
+    source_document_id INTEGER NOT NULL
+        REFERENCES documents(id) ON DELETE CASCADE,
+    target_document_id INTEGER NOT NULL
+        REFERENCES documents(id) ON DELETE CASCADE,
+    description TEXT,
     created_at TEXT NOT NULL,
     UNIQUE(source_document_id, target_document_id)
 );
 
--- Represents visual spatial positions on a named board canvas
 CREATE TABLE IF NOT EXISTS board_nodes (
     board_name TEXT NOT NULL,
-    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    document_id INTEGER NOT NULL
+        REFERENCES documents(id) ON DELETE CASCADE,
     x REAL NOT NULL DEFAULT 0.0,
     y REAL NOT NULL DEFAULT 0.0,
-    pinned INTEGER NOT NULL DEFAULT 0, -- boolean
+    pinned INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (board_name, document_id)
 );
 ```
 
----
+Board positions are metadata. They may move without changing original document
+bytes or their blob identity.
 
-## 4. Semantic Pipeline (Future AI Connectivity)
+## Accessibility and responsive behavior
 
-Semantic edges will be generated locally to maintain Koru's "local-first" privacy model.
+- Custom controls expose button semantics and enabled/selected state.
+- Hover, pressed, disabled, and keyboard-focus states must remain visibly
+  distinct.
+- Primary-action color pairs are covered by contrast tests.
+- The inspector sits beside the board at wide widths and yields space in compact
+  layouts.
+- UI scale is a user preference and must not alter stored board coordinates.
 
-1. **Extraction**: During `v0.3` background job indexing, text content is extracted via Markdown parser or Tesseract OCR.
-2. **Embedding**: A local, light-weight embedding model (e.g., a mini BERT or Sentence-Transformers model running via `onnxruntime` or `llama.cpp` local bindings) converts text into a 384-dimension vector.
-3. **Similarity**: The database indexes these vectors. A background task calculates the cosine similarity between the new document and existing documents.
-4. **Edge Creation**: If similarity is higher than a configurable threshold (e.g., `> 0.82`), a semantic link is created with a score.
+## Next design work
+
+1. Generate thumbnails as cacheable derived data with invalidation rules.
+2. Design manual-link creation and a relationship inspector.
+3. Add group frames after their persistence and interaction semantics are clear.
+4. Evaluate local embeddings only with an explicit model footprint, rebuild
+   policy, privacy boundary, and opt-in control.

@@ -59,6 +59,7 @@ func runDesktop(args []string) error {
 
 	return frontend.Run(ctx, frontend.Config{
 		DataDir:        *dataDir,
+		Version:        Version,
 		OnWindowClosed: onClosed,
 	})
 }

@@ -152,13 +152,17 @@ document status becomes `failed`.
 2. Open the stored blob file by relative path.
 3. Hash stored bytes while reading.
 4. Decompress if needed.
-5. Write original bytes to the destination file.
+5. Write original bytes to a new destination file, or to a sibling staging file
+   when `--overwrite` is enabled.
 6. Compare the computed stored hash to `stored_sha256`.
 7. Verify the restored original bytes against `source_sha256`.
-8. Remove the partial export file if extraction fails.
+8. Sync and close verified output.
+9. With `--overwrite`, atomically replace the destination with the staged file.
+10. Remove the partial or staged export file if any earlier step fails.
 
 Export refuses to overwrite an existing destination file unless the caller
-passes `--overwrite`.
+passes `--overwrite`. Export also rejects stored display names that are not a
+single safe filename.
 
 ## Delete And Restore
 
@@ -169,6 +173,7 @@ Deletion is currently soft delete:
 3. `koru list --trash` shows only deleted documents.
 4. `koru list --all` includes both active and deleted documents.
 5. `koru restore <document-id>` clears `deleted_at`.
+6. Normal FTS search excludes deleted documents.
 
 Blob files are not removed during soft delete because several document records
 can point to the same physical blob. Physical cleanup is handled by explicit
@@ -219,6 +224,9 @@ koru doctor --rebuild-search
 manifest, and includes stored blob and derived-data files. `koru backup restore`
 restores into a temporary directory first, validates the restored data, and then
 moves it into the target data directory.
+
+Backup creation rejects destinations that resolve onto protected live database,
+blob, or derived-data paths.
 
 ## Database Rules
 

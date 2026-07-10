@@ -1,6 +1,7 @@
 # Build output
 /bin/
 /dist/
+/koru
 
 # Local data
 /data/

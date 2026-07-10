@@ -153,7 +153,10 @@ Done:
 - Backup create, restore, and delete workflows.
 - Restore dialog with scroll support for many backup archives.
 - Settings for UI scale, board layout, graph display, workers, storage, and
-  language.
+  read-only application/runtime information.
+- English-only v1 interface; legacy language preference fields are ignored.
+- Report-only desktop storage scan with explicit CLI guidance for supported
+  repairs.
 - Live refresh for OCR/job progress and desktop/toast notifications.
 - Gio explorer file selection and command fallback paths.
 - External drag-and-drop import through the local Gio fork under
@@ -166,6 +169,26 @@ Canceled:
 See [06-document-board-design.md](06-document-board-design.md) for the board design
 shape.
 
+## v1.0: Desktop-First Release
+
+Planned for the first stable release:
+
+- Refine the Gio interface into a cohesive desktop-first shell with grouped
+  navigation, clearer hierarchy, focused empty states, responsive inspector
+  placement, visible keyboard focus, and contrast-tested controls.
+- Add a desktop launcher icon, About/version presentation, and release build
+  metadata.
+- Keep v1 interface copy consistently English-only; schedule full localization
+  only when every user-facing string can be translated together.
+- Publish a reproducible Linux `amd64` bundle with a user-level XDG installer,
+  checksum, and GitHub release workflow.
+- Make overwrite export stage and verify output before replacing an existing
+  destination.
+- Reject backup destinations that overlap protected live database, blob, or
+  derived-data paths.
+- Keep soft-deleted documents out of normal search results.
+- Bound zstd decoder memory use while extracting stored blobs.
+
 ## Later
 
 - Local AI Embeddings for semantic relationship calculation (BERT/Sentence-Transformers via ONNX)
@@ -173,7 +196,7 @@ shape.
 - Plaintext metadata warnings for encrypted vaults
 - Better OCR preprocessing
 - Smart metadata extraction
-- Native packaging and generated app icon sizes
+- Windows/macOS packaging and generated platform icon sizes
 - Thumbnail and preview generation
 - Permanent delete and safe blob garbage collection UX
 - External storage adapters

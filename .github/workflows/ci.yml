@@ -5,35 +5,109 @@ on:
     branches: ["**"]
   pull_request:
     branches: ["**"]
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOFLAGS: -mod=readonly
 
 jobs:
   build:
-    name: Build & Unit Tests
+    name: Build, Test & Static Checks
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-          cache: true
+          cache-dependency-path: |
+            go.sum
+            third_party/gio/go.sum
 
-      - name: Install system dependencies
+      - name: Install Gio Linux dependencies
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
-            libwebp-dev
+            gcc \
+            libegl1-mesa-dev \
+            libgles2-mesa-dev \
+            libvulkan-dev \
+            libwayland-dev \
+            libwebp-dev \
+            libx11-dev \
+            libx11-xcb-dev \
+            libxcursor-dev \
+            libxfixes-dev \
+            libxi-dev \
+            libxinerama-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libxrandr-dev \
+            libxxf86vm-dev \
+            pkg-config
 
-      - name: Build
-        run: go build ./...
+      - name: Check formatting
+        run: test -z "$(gofmt -l ./cmd ./internal)"
 
-      - name: Unit & Repository Tests
-        run: go test ./... -count=1 -timeout 120s
+      - name: Vet
+        run: go vet ./...
 
-      - name: Race Detector
-        run: go test -race ./... -count=1 -timeout 120s
+      - name: Build desktop binary
+        run: go build -trimpath -o ./dist/koru ./cmd/koru
+
+      - name: Unit and repository tests
+        run: go test ./... -count=1 -timeout 180s
+
+      - name: Race detector
+        run: go test -race ./... -count=1 -timeout 240s
+
+  gio-fork:
+    name: Local Gio Fork
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: third_party/gio/go.mod
+          cache-dependency-path: third_party/gio/go.sum
+
+      - name: Install Gio Linux dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            gcc \
+            libegl1-mesa-dev \
+            libgles2-mesa-dev \
+            libvulkan-dev \
+            libwayland-dev \
+            libx11-dev \
+            libx11-xcb-dev \
+            libxcursor-dev \
+            libxfixes-dev \
+            libxi-dev \
+            libxinerama-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libxrandr-dev \
+            libxxf86vm-dev \
+            pkg-config
+
+      - name: Test local Gio fork
+        working-directory: third_party/gio
+        run: go test ./... -count=1 -timeout 240s
 
   integration:
     name: Integration Tests
@@ -41,61 +115,84 @@ jobs:
     needs: build
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-          cache: true
+          cache-dependency-path: go.sum
 
-      - name: Install system dependencies
+      - name: Install desktop, SQLite, and OCR dependencies
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
+            gcc \
+            libegl1-mesa-dev \
+            libgles2-mesa-dev \
+            libvulkan-dev \
+            libwayland-dev \
+            libwebp-dev \
+            libx11-dev \
+            libx11-xcb-dev \
+            libxcursor-dev \
+            libxfixes-dev \
+            libxi-dev \
+            libxinerama-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libxrandr-dev \
+            libxxf86vm-dev \
+            pkg-config \
             sqlite3 \
-            libwebp-dev
+            tesseract-ocr \
+            tesseract-ocr-eng \
+            tesseract-ocr-tur
 
-      - name: Make scripts executable
-        run: chmod +x integration/*.sh
-
-      - name: Run integration suite (no real OCR)
-        run: |
-          # ocr_success_flow.sh is skipped automatically when tesseract is absent.
-          bash integration/run_all.sh
+      - name: Run integration suite
+        run: bash integration/run_all.sh
 
   real-ocr:
-    name: Real OCR Tests (optional)
+    name: Real OCR Tests
     runs-on: ubuntu-latest
-    # Only run when manually triggered or when label 'real-ocr' is present on a PR.
-    if: |
+    if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'real-ocr'))
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-          cache: true
+          cache-dependency-path: go.sum
 
-      - name: Install Tesseract and system dependencies
+      - name: Install desktop and OCR dependencies
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
+            gcc \
+            libegl1-mesa-dev \
+            libgles2-mesa-dev \
+            libvulkan-dev \
+            libwayland-dev \
+            libwebp-dev \
+            libx11-dev \
+            libx11-xcb-dev \
+            libxcursor-dev \
+            libxfixes-dev \
+            libxi-dev \
+            libxinerama-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libxrandr-dev \
+            libxxf86vm-dev \
+            pkg-config \
+            sqlite3 \
             tesseract-ocr \
             tesseract-ocr-eng \
-            sqlite3 \
-            libwebp-dev
+            tesseract-ocr-tur
 
-      - name: Make scripts executable
-        run: chmod +x integration/*.sh
-
-      - name: Build binary
-        run: go build -o bin/koru ./cmd/koru
-
-      - name: Real OCR integration test
-        run: |
-          KORU_TEST_REAL_OCR=1 bash integration/ocr_success_flow.sh
+      - name: Run real OCR integration test
+        run: KORU_TEST_REAL_OCR=1 bash integration/ocr_success_flow.sh

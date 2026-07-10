@@ -38,7 +38,8 @@ The current implementation proves the full local loop:
 10. Index text and completed OCR output in SQLite FTS5.
 11. Soft-delete and restore documents through the trash view.
 12. Back up and restore the local workspace.
-13. Inspect and repair storage state through `koru doctor`.
+13. Inspect storage state through the desktop quick scan or `koru doctor`, and
+    run explicit repair modes from the CLI when needed.
 
 ## Duplicate Import Behavior
 
@@ -73,8 +74,11 @@ The Gio desktop build exposes the main user workflows:
 - preview/OCR status and re-OCR queueing
 - export/open actions
 - backup and restore panels
-- quick doctor/status panel
-- settings for UI scale, layout, workers, storage, and language
+- quick, report-only doctor/status panel with CLI repair guidance
+- settings for UI scale, layout, workers, storage, and application/runtime info
+
+The v1 desktop interface is English-only. Full localization is deferred until
+the interface copy can be translated as a complete, consistent surface.
 
 The desktop UI is still intentionally local-first. The user should be able to
 inspect and back up the data directory directly.

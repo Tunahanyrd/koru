@@ -5,6 +5,9 @@ import (
 	"image"
 	"strings"
 
+	"koru/internal/doctor"
+
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/unit"
 	"gioui.org/widget"
@@ -53,7 +56,7 @@ func (m *model) statusHeader(gtx layout.Context) layout.Dimensions {
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return m.settingsButtonGroup(gtx,
-				settingButton{Click: &m.settings.runDoctor, Text: "Run doctor", Width: 104, Enabled: true},
+				settingButton{Click: &m.settings.runDoctor, Text: "Scan now", Width: 96, Enabled: true},
 				settingButton{Click: &m.settings.reload, Text: "Reload", Width: 78, Enabled: true},
 			)
 		}),
@@ -62,17 +65,44 @@ func (m *model) statusHeader(gtx layout.Context) layout.Dimensions {
 
 func (m *model) statusHealthPanel(gtx layout.Context) layout.Dimensions {
 	rows := []inspectorRow{
+		{"Scan mode", "Quick (hash checks skipped)"},
+		{"Desktop action", "Report only; limited repairs use explicit CLI flags"},
 		{"Documents", fmt.Sprintf("%d checked", m.snapshot.Health.CheckedDocs)},
 		{"Blobs", fmt.Sprintf("%d checked", m.snapshot.Health.CheckedBlobs)},
 		{"Derived", fmt.Sprintf("%d checked", m.snapshot.Health.CheckedDerived)},
 		{"Jobs", fmt.Sprintf("%d checked", m.snapshot.Health.CheckedJobs)},
-		{"Issues", fmt.Sprintf("%d", len(m.snapshot.Health.Issues))},
+		{"Findings", fmt.Sprintf("%d", len(m.snapshot.Health.Issues))},
 	}
 	if len(m.snapshot.Health.Issues) > 0 {
 		issue := m.snapshot.Health.Issues[0]
-		rows = append(rows, inspectorRow{"Latest", truncate(string(issue.Severity)+" "+issue.Description, 92)})
+		rows = append(rows,
+			inspectorRow{"First finding", truncate(string(issue.Severity)+" "+issue.Description, 92)},
+			inspectorRow{"Repair guidance", doctorReportNextStep(m.snapshot.Health.Issues)},
+		)
 	}
-	return m.statusPanel(gtx, "Doctor health", "Quick scan result for the current workspace.", 250, rows)
+	return m.statusPanel(gtx, "Storage health", "Quick scan; desktop reports findings and never changes stored data.", 350, rows)
+}
+
+func doctorFindingNextStep(issue doctor.Issue) string {
+	if !issue.Fixable {
+		return ""
+	}
+	switch issue.Code {
+	case doctor.CodeMissingDerivedFile:
+		return "Run: koru doctor --repair-derived"
+	case doctor.CodeOrphanBlobFile, doctor.CodeOrphanDerivedFile:
+		return "Run: koru doctor --prune-orphans"
+	}
+	return ""
+}
+
+func doctorReportNextStep(issues []doctor.Issue) string {
+	for _, issue := range issues {
+		if nextStep := doctorFindingNextStep(issue); nextStep != "" {
+			return nextStep
+		}
+	}
+	return "No supported auto-repair; review findings manually"
 }
 
 func (m *model) statusJobsPanel(gtx layout.Context) layout.Dimensions {
@@ -126,13 +156,20 @@ func (m *model) statusTagsPanel(gtx layout.Context) layout.Dimensions {
 			click := m.tagClicks[tag.Name]
 			return layout.Inset{Bottom: unit.Dp(7)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					semantic.Button.Add(gtx.Ops)
+					semantic.SelectedOp(m.filterTag == tag.Name).Add(gtx.Ops)
 					bg := palette.panelAlt
+					border := palette.border
 					if m.filterTag == tag.Name {
 						bg = palette.cardSelected
+						border = palette.borderStrong
+					} else if click.Hovered() {
+						bg = palette.chip
 					}
 					rect := image.Rectangle{Max: image.Pt(gtx.Constraints.Max.X, m.ui(34))}
 					fillRRect(gtx, rect, 8, bg)
-					strokeRRect(gtx, rect, 8, 1, palette.border)
+					border, borderWidth := interactiveBorder(gtx, click, border)
+					strokeRRect(gtx, insetRect(rect, borderWidth-1), 8, borderWidth, border)
 					leftCenterLabelAt(gtx, m.theme, rect, m.ui(12), fmt.Sprintf("%s  %d documents", tag.Name, m.tagDocumentCount(tag.Name)), unit.Sp(13), palette.text)
 					return layout.Dimensions{Size: rect.Max}
 				})

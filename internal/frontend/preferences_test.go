@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -13,7 +14,6 @@ func TestDesktopPreferencesRoundTripAndNormalize(t *testing.T) {
 		ShowAllEdges: true,
 		Zoom:         1.25,
 		UIScale:      1.15,
-		Language:     languageTurkish,
 	}
 	if err := saveDesktopPreferences(dataDir, prefs); err != nil {
 		t.Fatalf("save preferences: %v", err)
@@ -37,7 +37,31 @@ func TestDesktopPreferencesRoundTripAndNormalize(t *testing.T) {
 		t.Fatalf("write bad preferences: %v", err)
 	}
 	got = loadDesktopPreferences(dataDir)
-	if got.Layout != layoutFree || got.Zoom != 1 || got.UIScale != 1 || got.Language != languageEnglish {
+	if got.Layout != layoutFree || got.Zoom != 1 || got.UIScale != 1 {
 		t.Fatalf("normalized preferences = %+v", got)
+	}
+}
+
+func TestDesktopPreferencesIgnoreLegacyLanguage(t *testing.T) {
+	dataDir := t.TempDir()
+	path := filepath.Join(dataDir, "desktop-settings.json")
+	legacy := []byte(`{"layout":"radial","zoom":1.2,"ui_scale":1.1,"language":"tr"}`)
+	if err := os.WriteFile(path, legacy, 0o644); err != nil {
+		t.Fatalf("write legacy preferences: %v", err)
+	}
+
+	prefs := loadDesktopPreferences(dataDir)
+	if prefs.Layout != layoutRadial || prefs.Zoom != 1.2 || prefs.UIScale != 1.1 {
+		t.Fatalf("legacy preferences = %+v", prefs)
+	}
+	if err := saveDesktopPreferences(dataDir, prefs); err != nil {
+		t.Fatalf("save normalized preferences: %v", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read normalized preferences: %v", err)
+	}
+	if bytes.Contains(raw, []byte(`"language"`)) {
+		t.Fatalf("legacy language field was persisted: %s", raw)
 	}
 }

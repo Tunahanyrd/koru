@@ -14,7 +14,11 @@ Implemented:
 - verify `stored_sha256` while extracting stored blobs
 - verify `source_sha256` over restored original bytes during export
 - refuse export overwrite unless `--overwrite` is requested
+- stage, sync, and verify overwrite export before atomically replacing an
+  existing destination
+- reject export display names that could escape the destination directory
 - store searchable metadata and text-like file contents in SQLite FTS5
+- exclude soft-deleted documents from normal search results
 - queue OCR work for PDF and image imports
 - store OCR output as compressed derived data
 - index OCR output after the worker finishes extraction
@@ -23,6 +27,9 @@ Implemented:
 - queue safe derived-data rebuilds with `koru doctor --repair-derived`
 - rebuild the search index with `koru doctor --rebuild-search`
 - create and restore local backups with `koru backup`
+- reject backup targets that overlap protected live database, blob, or derived
+  storage paths
+- bound zstd decoder memory and window size during stored-blob extraction
 
 Not implemented yet:
 
@@ -90,6 +97,9 @@ The backup flow snapshots SQLite with `VACUUM INTO`, writes a `manifest.json`,
 and includes stored blob and derived-data files. Restore validates that the
 backup contains a database file before swapping the restored directory into
 place.
+
+Creation refuses destinations that resolve onto protected live database, blob,
+or derived-data paths so a backup cannot overwrite its own source storage.
 
 Backup restore is intentionally conservative:
 

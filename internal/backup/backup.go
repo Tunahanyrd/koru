@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -33,10 +34,14 @@ type Manifest struct {
 var (
 	ErrRestoreDestinationNotEmpty = errors.New("restore destination directory is not empty")
 	ErrManifestNotFound           = errors.New("backup manifest.json not found")
+	ErrBackupDestinationConflict  = errors.New("backup destination overlaps live Koru data")
 )
 
 func CreateBackup(ctx context.Context, db *sql.DB, dataDir, destPath string, mode BackupMode, appVersion, schemaVersion string) (Manifest, error) {
 	var m Manifest
+	if err := validateBackupDestination(dataDir, destPath, mode); err != nil {
+		return m, err
+	}
 	m.KoruVersion = appVersion
 	m.SchemaVersion = schemaVersion
 	m.CreatedAt = time.Now().UTC()
@@ -74,6 +79,96 @@ func CreateBackup(ctx context.Context, db *sql.DB, dataDir, destPath string, mod
 	}
 
 	return m, nil
+}
+
+func validateBackupDestination(dataDir, destPath string, mode BackupMode) error {
+	if mode != BackupModeArchive && mode != BackupModeLocal {
+		return nil
+	}
+
+	liveRoot, err := canonicalPath(dataDir)
+	if err != nil {
+		return fmt.Errorf("resolve live data directory: %w", err)
+	}
+	destination, err := canonicalPath(destPath)
+	if err != nil {
+		return fmt.Errorf("resolve backup destination: %w", err)
+	}
+
+	conflicts := destination == liveRoot
+	for _, relativePath := range []string{"koru.db", "koru.db-wal", "koru.db-shm", "koru.db-journal", "blobs", "derived"} {
+		protectedPath, err := canonicalPath(filepath.Join(liveRoot, relativePath))
+		if err != nil {
+			return fmt.Errorf("resolve protected live path %s: %w", relativePath, err)
+		}
+		if pathWithin(protectedPath, destination) {
+			conflicts = true
+			break
+		}
+	}
+	if mode == BackupModeLocal && pathWithin(destination, liveRoot) {
+		// A local clone must not be an ancestor of the live vault: its blobs/
+		// and koru.db names could otherwise alias live source paths.
+		conflicts = true
+	}
+	if conflicts {
+		return fmt.Errorf("%w: %s", ErrBackupDestinationConflict, destPath)
+	}
+	return nil
+}
+
+func canonicalPath(name string) (string, error) {
+	abs, err := filepath.Abs(name)
+	if err != nil {
+		return "", err
+	}
+	abs = filepath.Clean(abs)
+	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
+		return filepath.Clean(resolved), nil
+	} else if !os.IsNotExist(err) {
+		return "", err
+	}
+
+	// Resolve symlinks in the longest existing ancestor as destinations
+	// commonly do not exist yet.
+	probe := abs
+	var missing []string
+	for {
+		parent := filepath.Dir(probe)
+		if parent == probe {
+			return abs, nil
+		}
+		missing = append(missing, filepath.Base(probe))
+		probe = parent
+		resolved, err := filepath.EvalSymlinks(probe)
+		if err == nil {
+			for i := len(missing) - 1; i >= 0; i-- {
+				resolved = filepath.Join(resolved, missing[i])
+			}
+			return filepath.Clean(resolved), nil
+		}
+		if !os.IsNotExist(err) {
+			return "", err
+		}
+	}
+}
+
+func pathWithin(root, candidate string) bool {
+	return pathWithinCase(root, candidate, runtime.GOOS == "windows")
+}
+
+func pathWithinCase(root, candidate string, caseInsensitive bool) bool {
+	root = filepath.Clean(root)
+	candidate = filepath.Clean(candidate)
+	if caseInsensitive {
+		root = strings.ToLower(root)
+		candidate = strings.ToLower(candidate)
+	}
+	rel, err := filepath.Rel(root, candidate)
+	if err != nil {
+		return false
+	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)))
 }
 
 func ReadBackupManifest(backupPath string) (Manifest, error) {
@@ -213,17 +308,35 @@ func ValidateRestoredBackup(restoredDataDir string) error {
 }
 
 func createTarGz(tempDBPath, dataDir, archivePath string, m Manifest) (err error) {
-	f, err := os.Create(archivePath)
+	archiveDir := filepath.Dir(archivePath)
+	staged, err := os.CreateTemp(archiveDir, "."+filepath.Base(archivePath)+".koru-backup-*")
 	if err != nil {
 		return err
 	}
 	defer func() {
-		if closeErr := f.Close(); err == nil && closeErr != nil {
-			err = closeErr
-		}
+		_ = staged.Close()
+		_ = os.Remove(staged.Name())
 	}()
+	if err := staged.Chmod(0o644); err != nil {
+		return err
+	}
+	if err := writeTarGz(staged, tempDBPath, dataDir, m); err != nil {
+		return err
+	}
+	if err := staged.Sync(); err != nil {
+		return err
+	}
+	if err := staged.Close(); err != nil {
+		return err
+	}
+	if err := replaceArchiveFile(staged.Name(), archivePath); err != nil {
+		return err
+	}
+	return nil
+}
 
-	gr := gzip.NewWriter(f)
+func writeTarGz(output io.Writer, tempDBPath, dataDir string, m Manifest) (err error) {
+	gr := gzip.NewWriter(output)
 	defer func() {
 		if closeErr := gr.Close(); err == nil && closeErr != nil {
 			err = closeErr

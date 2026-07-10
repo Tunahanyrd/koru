@@ -1,0 +1,51 @@
+Koru PDFium release notice inventory
+====================================
+
+Scope
+-----
+
+Koru uses github.com/klippa-app/go-pdfium v1.19.2 through the
+github.com/klippa-app/go-pdfium/webassembly package. That module includes the
+embedded WebAssembly payload at webassembly/pdfium.wasm. This notice inventory
+is for that release input and is bound by third_party/notices/pdfium/manifest.json.
+
+Included release input
+----------------------
+
+Component: go-pdfium
+Upstream: https://github.com/klippa-app/go-pdfium
+Version: v1.19.2
+Commit: 10e77f6463492ebaf5674623283669b0f9863bfd
+License: MIT
+Local license copy in Koru bundles:
+third-party-licenses/github.com__klippa-app__go-pdfium__v1.19.2/LICENSE
+
+The go-pdfium README states that the project uses the PDFium C++ library by
+Google and that PDFium is licensed under the Apache License 2.0. Koru records
+that upstream statement here because the embedded WebAssembly payload is
+distributed by the go-pdfium module rather than built in this repository.
+
+Component: PDFium
+Upstream: https://pdfium.googlesource.com/pdfium/
+License recorded by go-pdfium: Apache License 2.0
+Source archive recorded for this release input:
+https://proxy.golang.org/github.com/klippa-app/go-pdfium/@v/v1.19.2.zip
+
+Component: wazero
+Upstream: https://github.com/tetratelabs/wazero
+Version selected by Koru: v1.11.0
+License: Apache License 2.0
+Local license copy in Koru bundles:
+third-party-licenses/github.com__tetratelabs__wazero__v1.11.0/LICENSE
+Local notice copy in Koru bundles:
+third-party-licenses/github.com__tetratelabs__wazero__v1.11.0/NOTICE
+
+Limitations
+-----------
+
+This repository does not rebuild the PDFium WebAssembly payload. The auditable
+artifact for Koru v1.0.0 is therefore the exact go-pdfium module source archive
+and embedded webassembly/pdfium.wasm hash recorded in manifest.json. If Koru
+later vendors or rebuilds PDFium directly, this notice inventory must be
+replaced with the exact PDFium build inputs and transitive notice set for that
+new artifact.

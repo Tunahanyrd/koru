@@ -3,6 +3,7 @@ package backup
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -163,6 +164,161 @@ func TestBackupRestore_ArchiveAndLocal(t *testing.T) {
 	}
 	if string(restoredBlobContent2) != "hello-backup" {
 		t.Errorf("expected restored blob content 'hello-backup', got %q", string(restoredBlobContent2))
+	}
+}
+
+func TestCreateBackupRejectsArchiveDestinationInsideLiveData(t *testing.T) {
+	db := openTestDB(t)
+	defer db.Close()
+
+	dataDir := t.TempDir()
+	for _, relativePath := range []string{"koru.db", filepath.Join("blobs", "live.blob"), filepath.Join("derived", "live.txt")} {
+		t.Run(relativePath, func(t *testing.T) {
+			destination := filepath.Join(dataDir, relativePath)
+			if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
+				t.Fatalf("create destination parent: %v", err)
+			}
+			const sentinel = "live data must not be truncated"
+			if err := os.WriteFile(destination, []byte(sentinel), 0o600); err != nil {
+				t.Fatalf("write live sentinel: %v", err)
+			}
+
+			_, err := CreateBackup(context.Background(), db, dataDir, destination, BackupModeArchive, "test", "test")
+			if !errors.Is(err, ErrBackupDestinationConflict) {
+				t.Fatalf("CreateBackup error = %v, want ErrBackupDestinationConflict", err)
+			}
+
+			got, err := os.ReadFile(destination)
+			if err != nil {
+				t.Fatalf("read live sentinel: %v", err)
+			}
+			if string(got) != sentinel {
+				t.Fatalf("live data changed to %q", got)
+			}
+		})
+	}
+}
+
+func TestCreateBackupAllowsArchiveInVaultBackupsDirectory(t *testing.T) {
+	db := openTestDB(t)
+	defer db.Close()
+
+	dataDir := t.TempDir()
+	backupDir := filepath.Join(dataDir, "backups")
+	if err := os.MkdirAll(backupDir, 0o755); err != nil {
+		t.Fatalf("create backups directory: %v", err)
+	}
+	destination := filepath.Join(backupDir, "koru-backup.tar.gz")
+	if _, err := CreateBackup(context.Background(), db, dataDir, destination, BackupModeArchive, "test", "test"); err != nil {
+		t.Fatalf("CreateBackup returned error: %v", err)
+	}
+	if _, err := ReadBackupManifest(destination); err != nil {
+		t.Fatalf("ReadBackupManifest returned error: %v", err)
+	}
+}
+
+func TestCreateBackupRejectsOverlappingLocalClone(t *testing.T) {
+	db := openTestDB(t)
+	defer db.Close()
+
+	parent := t.TempDir()
+	dataDir := filepath.Join(parent, "vault")
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		t.Fatalf("create data dir: %v", err)
+	}
+
+	for _, destination := range []string{dataDir, filepath.Join(dataDir, "blobs", "backup"), filepath.Join(dataDir, "derived", "backup"), parent} {
+		_, err := CreateBackup(context.Background(), db, dataDir, destination, BackupModeLocal, "test", "test")
+		if !errors.Is(err, ErrBackupDestinationConflict) {
+			t.Fatalf("CreateBackup(%q) error = %v, want ErrBackupDestinationConflict", destination, err)
+		}
+	}
+
+	safeDestination := filepath.Join(dataDir, "backups", "local")
+	if _, err := CreateBackup(context.Background(), db, dataDir, safeDestination, BackupModeLocal, "test", "test"); err != nil {
+		t.Fatalf("CreateBackup safe local destination returned error: %v", err)
+	}
+}
+
+func TestCreateBackupRejectsSymlinkIntoLiveData(t *testing.T) {
+	db := openTestDB(t)
+	defer db.Close()
+
+	root := t.TempDir()
+	dataDir := filepath.Join(root, "vault")
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		t.Fatalf("create data dir: %v", err)
+	}
+	blobDir := filepath.Join(dataDir, "blobs")
+	if err := os.MkdirAll(blobDir, 0o755); err != nil {
+		t.Fatalf("create blob dir: %v", err)
+	}
+	alias := filepath.Join(root, "blobs-alias")
+	if err := os.Symlink(blobDir, alias); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	_, err := CreateBackup(context.Background(), db, dataDir, filepath.Join(alias, "backup.tar.gz"), BackupModeArchive, "test", "test")
+	if !errors.Is(err, ErrBackupDestinationConflict) {
+		t.Fatalf("CreateBackup error = %v, want ErrBackupDestinationConflict", err)
+	}
+}
+
+func TestCreateArchiveReplacesHardLinkWithoutChangingLiveData(t *testing.T) {
+	db := openTestDB(t)
+	defer db.Close()
+
+	root := t.TempDir()
+	dataDir := filepath.Join(root, "vault")
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		t.Fatalf("create data dir: %v", err)
+	}
+	liveDB := filepath.Join(dataDir, "koru.db")
+	const sentinel = "live database inode must not be overwritten"
+	if err := os.WriteFile(liveDB, []byte(sentinel), 0o600); err != nil {
+		t.Fatalf("write live sentinel: %v", err)
+	}
+
+	destination := filepath.Join(root, "backup.tar.gz")
+	if err := os.Link(liveDB, destination); err != nil {
+		t.Skipf("hard links unavailable: %v", err)
+	}
+	before, err := os.Stat(liveDB)
+	if err != nil {
+		t.Fatalf("stat live database: %v", err)
+	}
+
+	if _, err := CreateBackup(context.Background(), db, dataDir, destination, BackupModeArchive, "test", "test"); err != nil {
+		t.Fatalf("CreateBackup returned error: %v", err)
+	}
+
+	got, err := os.ReadFile(liveDB)
+	if err != nil {
+		t.Fatalf("read live database: %v", err)
+	}
+	if string(got) != sentinel {
+		t.Fatalf("live database changed to %q", got)
+	}
+	afterDestination, err := os.Stat(destination)
+	if err != nil {
+		t.Fatalf("stat archive destination: %v", err)
+	}
+	if os.SameFile(before, afterDestination) {
+		t.Fatal("archive destination still aliases the live database inode")
+	}
+	if _, err := ReadBackupManifest(destination); err != nil {
+		t.Fatalf("ReadBackupManifest returned error: %v", err)
+	}
+}
+
+func TestPathWithinCanModelCaseInsensitiveFilesystems(t *testing.T) {
+	root := filepath.Join(string(os.PathSeparator), "Vault", "Blobs")
+	candidate := filepath.Join(string(os.PathSeparator), "vault", "blobs", "object.bin")
+	if pathWithinCase(root, candidate, false) {
+		t.Fatal("case-sensitive comparison unexpectedly treated differently cased paths as identical")
+	}
+	if !pathWithinCase(root, candidate, true) {
+		t.Fatal("case-insensitive comparison did not detect the protected descendant")
 	}
 }
 

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "go_pdfium": {
+    "module": "github.com/klippa-app/go-pdfium",
+    "version": "v1.19.2",
+    "wasm_path": "webassembly/pdfium.wasm",
+    "wasm_sha256": "5ffef044d55b547f48388c85bd7d0cf3c1856af23f42d2ffe1ab3ad12caf939d"
+  },
+  "pdfium_source": {
+    "revision": "10e77f6463492ebaf5674623283669b0f9863bfd",
+    "archive_url": "https://proxy.golang.org/github.com/klippa-app/go-pdfium/@v/v1.19.2.zip",
+    "archive_sha256": "64b397b9ef9d73cb1422bfbdf51a18469d89aea67d805ad3a03e6b00018b00fc"
+  },
+  "files": {
+    "notices_sha256": "b5efa28d4aefde1550b4324ffaaccbc522e81731b83f3f701f3d8021310fef44",
+    "source_provenance_sha256": "3656419153b1e47987600aefdcc8cc6cfcbf3c91389d74a30252219338393d50",
+    "corresponding_source_review_sha256": "72310c8fef11b7347c3522dfe295652ac808bbd78c765e49f240888e45eb139c"
+  },
+  "release_review": {
+    "approved": true,
+    "reviewer": "Codex automated release review",
+    "reviewed_at": "2026-07-10"
+  }
+}

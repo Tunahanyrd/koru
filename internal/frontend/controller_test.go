@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -249,6 +250,9 @@ func TestActionControllerRealDocumentFlow(t *testing.T) {
 	report, msg, err := controller.RunDoctor(ctx)
 	if err != nil || msg == "" {
 		t.Fatalf("doctor msg=%q err=%v", msg, err)
+	}
+	if !strings.Contains(msg, "quick scan") || !strings.Contains(msg, "findings") {
+		t.Fatalf("doctor message does not explain report-only scan: %q", msg)
 	}
 	if report.CheckedDocs != 1 {
 		t.Fatalf("checked docs = %d, want 1", report.CheckedDocs)

@@ -67,6 +67,8 @@ stored file
 
 This verifies that the stored blob file has not changed unexpectedly and that
 the restored original bytes still match the source hash recorded at import time.
+The zstd decoder uses explicit memory and window limits so a stored frame cannot
+request an unbounded decoder allocation.
 
 ## Compression Policy
 

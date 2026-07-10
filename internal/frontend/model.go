@@ -18,6 +18,8 @@ import (
 type navItem string
 
 const (
+	defaultDesktopVersion = "devel"
+
 	navBoard    navItem = "Board"
 	navDocs     navItem = "Documents"
 	navTrash    navItem = "Trash"
@@ -37,11 +39,23 @@ var navItems = []navItem{
 	navAbout,
 }
 
+type navSection struct {
+	Label string
+	Items []navItem
+}
+
+var navSections = []navSection{
+	{Label: "LIBRARY", Items: []navItem{navBoard, navDocs, navTrash}},
+	{Label: "WORKSPACE", Items: []navItem{navStatus, navBackups}},
+	{Label: "KORU", Items: []navItem{navSettings, navAbout}},
+}
+
 type model struct {
 	cfg        Config
 	theme      *material.Theme
 	controller *ActionController
 	snapshot   Snapshot
+	version    string
 
 	activeNav navItem
 	selected  int64
@@ -49,51 +63,52 @@ type model struct {
 	errText   string
 	busy      bool
 
-	search         widget.Editor
-	command        widget.Editor
-	commandOpen    bool
-	commandHelp    bool
-	focusSearch    bool
-	focusCmd       bool
-	confirm        confirmState
-	tagDialog      tagDialogState
-	restore        restoreDialogState
-	moveDialog     moveDialogState
-	reload         widget.Clickable
-	importBtn      widget.Clickable
-	docsImport     widget.Clickable
-	openBtn        widget.Clickable
-	exportBtn      widget.Clickable
-	tagBtn         widget.Clickable
-	deleteBtn      widget.Clickable
-	backupBtn      widget.Clickable
-	doctorBtn      widget.Clickable
-	centerBtn      widget.Clickable
-	zoomOutBtn     widget.Clickable
-	zoomInBtn      widget.Clickable
-	chromeMin      widget.Clickable
-	chromeMax      widget.Clickable
-	chromeClose    widget.Clickable
-	detailsBtn     widget.Clickable
-	inspectDel     widget.Clickable
-	restoreBtn     widget.Clickable
-	openBackups    widget.Clickable
-	aboutGitHub    widget.Clickable
-	aboutLinkedIn  widget.Clickable
-	aboutInstagram widget.Clickable
-	nav            map[navItem]*widget.Clickable
-	tagClicks      map[string]*widget.Clickable
-	docRows        map[int64]*widget.Clickable
-	docTagBtns     map[int64]*widget.Clickable
-	docOCRBtns     map[int64]*widget.Clickable
-	trashRows      map[int64]*widget.Clickable
-	trashRestore   map[int64]*widget.Clickable
-	trashDelete    map[int64]*widget.Clickable
-	backupDel      map[string]*widget.Clickable
-	settings       settingsControls
+	search           widget.Editor
+	command          widget.Editor
+	commandOpen      bool
+	commandHelp      bool
+	focusSearch      bool
+	focusCmd         bool
+	confirm          confirmState
+	tagDialog        tagDialogState
+	restore          restoreDialogState
+	moveDialog       moveDialogState
+	reload           widget.Clickable
+	importBtn        widget.Clickable
+	onboardingImport widget.Clickable
+	emptyClear       widget.Clickable
+	docsImport       widget.Clickable
+	openBtn          widget.Clickable
+	exportBtn        widget.Clickable
+	tagBtn           widget.Clickable
+	deleteBtn        widget.Clickable
+	backupBtn        widget.Clickable
+	doctorBtn        widget.Clickable
+	centerBtn        widget.Clickable
+	zoomOutBtn       widget.Clickable
+	zoomInBtn        widget.Clickable
+	chromeMin        widget.Clickable
+	chromeMax        widget.Clickable
+	chromeClose      widget.Clickable
+	detailsBtn       widget.Clickable
+	inspectDel       widget.Clickable
+	restoreBtn       widget.Clickable
+	openBackups      widget.Clickable
+	aboutGitHub      widget.Clickable
+	aboutLinkedIn    widget.Clickable
+	aboutInstagram   widget.Clickable
+	nav              map[navItem]*widget.Clickable
+	tagClicks        map[string]*widget.Clickable
+	docRows          map[int64]*widget.Clickable
+	docTagBtns       map[int64]*widget.Clickable
+	docOCRBtns       map[int64]*widget.Clickable
+	trashRows        map[int64]*widget.Clickable
+	trashRestore     map[int64]*widget.Clickable
+	trashDelete      map[int64]*widget.Clickable
+	backupDel        map[string]*widget.Clickable
+	settings         settingsControls
 
 	filterTag          string
-	language           uiLanguage
 	uiScale            float32
 	deviceDPScale      float32
 	deviceSPScale      float32
@@ -196,8 +211,9 @@ func newModel(ctx context.Context, cfg Config) (*model, error) {
 		theme:              material.NewTheme(),
 		controller:         NewActionController(cfg),
 		snapshot:           snapshot,
+		version:            desktopVersionFor(cfg),
 		activeNav:          navBoard,
-		status:             fmt.Sprintf("loaded %d documents from %s", len(snapshot.Documents), snapshot.DataDir),
+		status:             fmt.Sprintf("Workspace ready · %d documents · stored locally", len(snapshot.Documents)),
 		nav:                make(map[navItem]*widget.Clickable, len(navItems)),
 		tagClicks:          make(map[string]*widget.Clickable),
 		docRows:            make(map[int64]*widget.Clickable),
@@ -208,7 +224,6 @@ func newModel(ctx context.Context, cfg Config) (*model, error) {
 		trashDelete:        make(map[int64]*widget.Clickable),
 		backupDel:          make(map[string]*widget.Clickable),
 		actionResults:      make(chan actionResult, 4),
-		language:           prefs.Language,
 		uiScale:            prefs.UIScale,
 		centerOnFirstBoard: true,
 		board: boardState{
@@ -247,6 +262,14 @@ func newModel(ctx context.Context, cfg Config) (*model, error) {
 	m.ensureDocumentClickables()
 	m.ensureTrashClickables()
 	return m, nil
+}
+
+func desktopVersionFor(cfg Config) string {
+	version := strings.TrimSpace(cfg.Version)
+	if version == "" {
+		return defaultDesktopVersion
+	}
+	return strings.TrimPrefix(version, "v")
 }
 
 func (m *model) reloadSnapshot(ctx context.Context) {

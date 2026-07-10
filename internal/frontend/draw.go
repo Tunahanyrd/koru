@@ -9,6 +9,7 @@ import (
 	"koru/internal/document"
 
 	"gioui.org/f32"
+	"gioui.org/io/event"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -49,6 +50,13 @@ func fillRRect(gtx layout.Context, rect image.Rectangle, radius int, col color.N
 
 func insetRect(rect image.Rectangle, inset int) image.Rectangle {
 	return image.Rect(rect.Min.X+inset, rect.Min.Y+inset, rect.Max.X-inset, rect.Max.Y-inset)
+}
+
+func interactiveBorder(gtx layout.Context, tag event.Tag, base color.NRGBA) (color.NRGBA, int) {
+	if tag != nil && gtx.Focused(tag) {
+		return palette.focus, 2
+	}
+	return base, 1
 }
 
 func drawLine(gtx layout.Context, from, to image.Point, width float32, col color.NRGBA) {
