@@ -25,6 +25,13 @@ cd "$ROOT_DIR"
 rm -rf "$LICENSE_DIR"
 mkdir -p "$LICENSE_DIR"
 
+install_file() {
+  local source=$1
+  local target=$2
+  mkdir -p "$(dirname "$target")"
+  install -m 0644 "$source" "$target"
+}
+
 {
   printf 'Third-party components included in this Koru build\n'
   printf '==================================================\n\n'
@@ -50,20 +57,20 @@ while IFS=$'\t' read -r module version module_dir; do
 
   printf -- '- %s %s\n' "$module" "$version" >> "$INDEX_FILE"
   found=0
-  while IFS= read -r -d '' source; do
+  while IFS= read -r source; do
     relative=${source#"$module_dir"/}
     if [ "$relative" = "$source" ] || [ -z "$relative" ]; then
       printf 'could not derive dependency-relative license path: %s\n' "$source" >&2
       exit 1
     fi
-    install -D -m 0644 "$source" "$destination/$relative"
+    install_file "$source" "$destination/$relative"
     printf '  - third-party-licenses/%s/%s\n' "$slug" "$relative" >> "$INDEX_FILE"
     found=1
   done < <(
     find "$module_dir" -type f \
       \( -iname 'LICENSE*' -o -iname '*LICENSE' \
       -o -iname 'COPYING*' -o -iname 'NOTICE*' -o -iname 'PATENTS*' \) \
-      -print0 | LC_ALL=C sort -z
+      -print | LC_ALL=C sort
   )
 
   if [ "$found" -ne 1 ]; then
@@ -96,8 +103,8 @@ fi
 
 go_slug=$(printf 'go-toolchain-%s' "$go_version" |
   sed 's#[^A-Za-z0-9._+-]#_#g')
-install -D -m 0644 "$go_license_root/LICENSE" "$LICENSE_DIR/$go_slug/LICENSE"
-install -D -m 0644 "$go_license_root/PATENTS" "$LICENSE_DIR/$go_slug/PATENTS"
+install_file "$go_license_root/LICENSE" "$LICENSE_DIR/$go_slug/LICENSE"
+install_file "$go_license_root/PATENTS" "$LICENSE_DIR/$go_slug/PATENTS"
 {
   printf -- '- Go toolchain %s\n' "$go_version"
   printf '  - third-party-licenses/%s/LICENSE\n' "$go_slug"
