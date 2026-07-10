@@ -314,6 +314,10 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.verify.outputs.release_tag }}
+
       - uses: actions/download-artifact@v6
         with:
           pattern: release-*
