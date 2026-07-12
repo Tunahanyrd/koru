@@ -34,9 +34,11 @@ Windows packages contain:
 - `koru.exe`: desktop launcher, built without a Command Prompt window.
 - `koru-cli.exe`: command-line interface for scripts and diagnostics.
 
-Release Windows binaries are expected to be Authenticode-signed. A real
-code-signing certificate is required to remove the Windows unknown-publisher
-warning. Self-signed certificates do not solve that warning for normal users.
+Windows packages are currently unsigned. Windows may show an unknown-publisher
+or SmartScreen warning on first launch. Verify the published `.sha256` checksum
+before running the app. Removing that warning properly requires a paid public
+code-signing certificate; self-signed certificates do not solve it for normal
+users.
 
 ## Distribution notes
 

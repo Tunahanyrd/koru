@@ -49,10 +49,14 @@ Download the Windows zip, extract it, and run:
 - `koru-cli.exe` for terminal commands.
 
 `koru.exe` is built as a Windows GUI application, so it should not flash a
-Command Prompt window when launched normally. Release Windows binaries are
-expected to be Authenticode-signed by the release workflow. If a build is not
-signed, Windows SmartScreen may show an unknown-publisher warning; that cannot
-be fixed reliably with a self-signed certificate.
+Command Prompt window when launched normally.
+
+Windows packages are currently unsigned. Windows may show an
+unknown-publisher or SmartScreen warning on first launch. This does not mean the
+archive contents changed; verify the published `.sha256` checksum before
+running the app. Removing that warning properly requires a paid public
+code-signing certificate, so Koru does not claim signed Windows distribution
+yet.
 
 ### macOS
 
@@ -192,7 +196,8 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
 Release archives are produced by `.github/workflows/release.yml` from an
 existing semver tag.
 
-Windows signing requires these repository secrets:
+Windows signing is optional. If these repository secrets are present, the
+package script signs `koru.exe` and `koru-cli.exe` before creating the zip:
 
 - `WINDOWS_SIGNING_CERT_BASE64`: base64-encoded `.pfx`/PKCS#12 code-signing
   certificate.
@@ -203,8 +208,9 @@ Optional repository variable:
 - `WINDOWS_SIGN_TIMESTAMP_URL`: timestamp server URL. If omitted, the package
   script defaults to DigiCert's timestamp endpoint.
 
-Without a real code-signing certificate, Windows will continue to report an
-unknown publisher. A self-signed certificate is not a distribution-quality fix.
+Without a real public code-signing certificate, Windows packages remain
+unsigned and may show an unknown-publisher warning. A self-signed certificate is
+not a distribution-quality fix.
 
 ## Tests
 

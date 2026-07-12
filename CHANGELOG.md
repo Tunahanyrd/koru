@@ -9,8 +9,8 @@ All notable changes to Koru are documented here. The stable release line uses
 
 - README and release notes now present Koru as a downloadable desktop-first app
   instead of a release candidate.
-- Windows release packaging now requires Authenticode signing in the release
-  workflow and documents the required certificate secrets.
+- Windows release packaging now documents the unsigned distribution state and
+  keeps Authenticode signing optional when certificate secrets are available.
 
 ## [1.0.1] - 2026-07-12
 
@@ -32,7 +32,7 @@ launcher fix. It keeps the backend architecture unchanged.
   entry, and generated dependency-license bundle.
 - Linux, Windows, and macOS release packaging with checksums.
 - Manual GitHub release workflow with tag/default-branch checks, complete
-  verification, explicit PDFium compliance-input gates, and required Windows
+  verification, explicit PDFium compliance-input gates, and optional Windows
   Authenticode signing.
 - GNU GPL v3-only licensing for Koru source code, plus separate all-rights-
   reserved terms for the Koru logo and brand artwork. The terms allow unchanged

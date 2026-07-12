@@ -251,14 +251,13 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends osslsigncode
 
-      - name: Build signed Windows portable bundle
+      - name: Build Windows portable bundle
         env:
           GOOS: windows
           GOARCH: amd64
           CGO_ENABLED: "0"
           KORU_BUILD_COMMIT: ${{ needs.verify.outputs.build_commit }}
           SOURCE_DATE_EPOCH: ${{ needs.verify.outputs.source_date_epoch }}
-          KORU_WINDOWS_REQUIRE_SIGNING: "1"
           KORU_WINDOWS_SIGN_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
           KORU_WINDOWS_SIGN_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
           KORU_WINDOWS_SIGN_TIMESTAMP_URL: ${{ vars.WINDOWS_SIGN_TIMESTAMP_URL }}
