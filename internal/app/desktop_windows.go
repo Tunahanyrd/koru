@@ -2,6 +2,18 @@
 
 package app
 
-import "os/exec"
+import (
+	"os/exec"
+	"syscall"
+)
 
-func configureDetachedCommand(cmd *exec.Cmd) {}
+const (
+	windowsDetachedProcess       = 0x00000008
+	windowsCreateNewProcessGroup = 0x00000200
+)
+
+func configureDetachedCommand(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		CreationFlags: windowsDetachedProcess | windowsCreateNewProcessGroup,
+	}
+}

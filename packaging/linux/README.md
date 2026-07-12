@@ -13,6 +13,11 @@ Koru keeps its existing data-directory behavior: the default is `.koru`
 relative to the process working directory. Select a stable explicit library
 with `koru desktop --data-dir <path>` when needed.
 
+The installed desktop entry uses `Terminal=false`, so launching Koru from the
+application menu does not open a terminal window. Running `koru` without a
+subcommand also launches the desktop interface; explicit CLI commands retain
+their existing behavior.
+
 The prebuilt `amd64` binary targets glibc-based Linux and requires glibc 2.34 or
 newer, an X11 or Wayland session, and working OpenGL/EGL or Vulkan desktop
 libraries. OCR additionally uses the optional `tesseract` executable and the

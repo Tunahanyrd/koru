@@ -59,11 +59,20 @@ rm -rf "$BUNDLE_DIR"
 rm -f "$ARCHIVE_PATH" "$CHECKSUM_PATH"
 mkdir -p "$BUNDLE_DIR"
 
+COMMON_LDFLAGS="-buildid= -s -w -X koru/internal/app.Version=$VERSION -X koru/internal/app.Commit=$COMMIT -X koru/internal/app.BuildDate=$BUILD_DATE"
+
 GOOS=windows GOARCH="$GOARCH_VALUE" CGO_ENABLED=0 go build \
   -buildvcs=false \
   -trimpath \
-  -ldflags "-buildid= -s -w -X koru/internal/app.Version=$VERSION -X koru/internal/app.Commit=$COMMIT -X koru/internal/app.BuildDate=$BUILD_DATE" \
+  -ldflags "$COMMON_LDFLAGS -H=windowsgui" \
   -o "$BUNDLE_DIR/koru.exe" \
+  ./cmd/koru-desktop
+
+GOOS=windows GOARCH="$GOARCH_VALUE" CGO_ENABLED=0 go build \
+  -buildvcs=false \
+  -trimpath \
+  -ldflags "$COMMON_LDFLAGS" \
+  -o "$BUNDLE_DIR/koru-cli.exe" \
   ./cmd/koru
 
 install -m 0644 README.md "$BUNDLE_DIR/README.md"
@@ -87,7 +96,7 @@ for mapping in \
 done
 
 if [ "${KORU_PACKAGE_CHECK_WINE:-0}" = 1 ]; then
-  version_output=$(wine "$BUNDLE_DIR/koru.exe" version)
+  version_output=$(wine "$BUNDLE_DIR/koru-cli.exe" version)
   if [[ "$version_output" != "koru $VERSION ("* ]]; then
     printf 'packaged binary reported an unexpected version under Wine: %s\n' "$version_output" >&2
     exit 1

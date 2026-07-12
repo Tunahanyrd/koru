@@ -10,9 +10,7 @@ const Name = "koru"
 var ErrNotImplemented = errors.New("not implemented yet")
 
 func Run(args []string) error {
-	if len(args) == 0 {
-		return printHelp()
-	}
+	args = withDefaultCommand(args)
 
 	switch args[0] {
 	case "serve":
@@ -69,10 +67,18 @@ func Run(args []string) error {
 	}
 }
 
+func withDefaultCommand(args []string) []string {
+	if len(args) != 0 {
+		return args
+	}
+	return []string{"desktop"}
+}
+
 func printHelp() error {
 	fmt.Println(`koru
 
 Usage:
+  koru
   koru serve
   koru version
   koru desktop [flags]

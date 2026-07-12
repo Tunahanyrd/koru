@@ -65,6 +65,15 @@ jobs:
       - name: Build desktop binary
         run: go build -trimpath -o ./dist/koru ./cmd/koru
 
+      - name: Build Windows GUI and CLI binaries
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: "0"
+        run: |
+          go build -trimpath -ldflags "-H=windowsgui" -o ./dist/koru.exe ./cmd/koru-desktop
+          go build -trimpath -o ./dist/koru-cli.exe ./cmd/koru
+
       - name: Unit and repository tests
         run: go test ./... -count=1 -timeout 180s
 

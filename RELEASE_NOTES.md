@@ -51,7 +51,8 @@ contains four narrow fixes found during release review:
 The planned prebuilt artifacts are:
 
 - <code>koru-v1.0.0-linux-amd64.tar.gz</code>, with the Linux user installer.
-- <code>koru-v1.0.0-windows-amd64.zip</code>, as a portable Windows bundle.
+- <code>koru-v1.0.0-windows-amd64.zip</code>, with <code>koru.exe</code> as a
+  console-free desktop launcher and <code>koru-cli.exe</code> for terminal use.
 - <code>koru-v1.0.0-macos-arm64.zip</code> and
   <code>koru-v1.0.0-macos-amd64.zip</code>, as portable macOS bundles.
 
@@ -59,6 +60,11 @@ The Linux artifact targets glibc-based Linux on <code>amd64</code>. It is built
 on Ubuntu 22.04 and requires glibc 2.34 or newer, an X11 or Wayland session,
 and working OpenGL/EGL or Vulkan desktop libraries. Windows and macOS artifacts
 are portable archives, not signed installers.
+
+On Windows, double-clicking <code>koru.exe</code> launches the desktop directly
+without opening a Command Prompt window. On Linux, the installed desktop entry
+already uses <code>Terminal=false</code>, and invoking <code>koru</code> without a
+subcommand now defaults to the desktop interface.
 
 There is intentionally no v1 download command in these candidate notes. After
 publication, obtain the archive and checksum only from the repository Releases
