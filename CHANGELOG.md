@@ -5,9 +5,17 @@ All notable changes to Koru are documented here. The stable release line uses
 
 ## [Unreleased]
 
-The v1 release candidate establishes the desktop-first, local-first product
-line without changing the storage architecture introduced during the v0.x
-releases. It has not yet been published as v1.0.0.
+### Changed
+
+- README and release notes now present Koru as a downloadable desktop-first app
+  instead of a release candidate.
+- Windows release packaging now requires Authenticode signing in the release
+  workflow and documents the required certificate secrets.
+
+## [1.0.1] - 2026-07-12
+
+This release refreshes the v1 desktop packages after the default desktop
+launcher fix. It keeps the backend architecture unchanged.
 
 ### Added
 
@@ -22,8 +30,10 @@ releases. It has not yet been published as v1.0.0.
 - Deterministic Linux <code>amd64</code> archive within the pinned build
   environment, SHA-256 checksum, user-level XDG installer/uninstaller, desktop
   entry, and generated dependency-license bundle.
-- Manual GitHub release workflow with tag/default-branch checks, complete Linux
-  verification, and explicit PDFium compliance-input gates.
+- Linux, Windows, and macOS release packaging with checksums.
+- Manual GitHub release workflow with tag/default-branch checks, complete
+  verification, explicit PDFium compliance-input gates, and required Windows
+  Authenticode signing.
 - GNU GPL v3-only licensing for Koru source code, plus separate all-rights-
   reserved terms for the Koru logo and brand artwork. The terms allow unchanged
   official distributions while prohibiting reuse in another project.
@@ -36,6 +46,9 @@ releases. It has not yet been published as v1.0.0.
   preserving the dark Koru identity.
 - CI covers formatting, vet, builds, unit/repository tests, race tests,
   integration tests, and the local Gio fork.
+- Running <code>koru</code> without a subcommand launches the desktop app.
+- Windows packages use <code>koru.exe</code> as a GUI-subsystem desktop launcher
+  and <code>koru-cli.exe</code> for terminal commands.
 
 ### Fixed
 
@@ -45,19 +58,16 @@ releases. It has not yet been published as v1.0.0.
   blob, or derived-data paths.
 - Soft-deleted documents no longer appear in normal search results.
 - Stored zstd extraction limits decoder memory and the accepted window size.
+- Windows desktop launch no longer flashes a Command Prompt window.
 
 ### Known limitations
 
-- The candidate binary target is glibc-based Linux on <code>amd64</code>;
-  Windows and macOS require a source build.
+- The Linux binary target is glibc-based Linux on <code>amd64</code>.
 - Library data, metadata, search rows, OCR output, and backups are not encrypted.
 - Tesseract is an optional external executable for image OCR.
 - Thumbnails, manual-link authoring, embedding-based similarity, cloud sync,
   accounts, sharing, and mobile clients are not included.
 - <code>koru serve</code> remains an unwired placeholder.
-- Public binary distribution remains blocked pending the exact PDFium WASM
-  transitive notice inventory, source/build provenance bound to the embedded
-  payload, and a completed GPL corresponding-source review.
 
 ## [0.4.1] - 2026-05-24
 
@@ -85,7 +95,8 @@ releases. It has not yet been published as v1.0.0.
 
 - Introduced the local SQLite and content-addressed blob storage core.
 
-[Unreleased]: https://github.com/Tunahanyrd/koru/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/Tunahanyrd/koru/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/Tunahanyrd/koru/compare/v1.0.0...v1.0.1
 [0.4.1]: https://github.com/Tunahanyrd/koru/releases/tag/v0.4.1
 [0.4]: https://github.com/Tunahanyrd/koru/releases/tag/v0.4
 [0.3]: https://github.com/Tunahanyrd/koru/releases/tag/v0.3

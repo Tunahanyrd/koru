@@ -75,6 +75,51 @@ GOOS=windows GOARCH="$GOARCH_VALUE" CGO_ENABLED=0 go build \
   -o "$BUNDLE_DIR/koru-cli.exe" \
   ./cmd/koru
 
+sign_windows_binary() {
+  local binary=$1
+
+  if [ -z "${KORU_WINDOWS_SIGN_CERT_BASE64:-}" ]; then
+    if [ "${KORU_WINDOWS_REQUIRE_SIGNING:-0}" = 1 ]; then
+      printf 'Windows signing is required, but KORU_WINDOWS_SIGN_CERT_BASE64 is not set\n' >&2
+      exit 1
+    fi
+    printf 'Windows signing certificate not provided; leaving %s unsigned\n' "$binary" >&2
+    return 0
+  fi
+  if [ -z "${KORU_WINDOWS_SIGN_CERT_PASSWORD:-}" ]; then
+    printf 'KORU_WINDOWS_SIGN_CERT_PASSWORD is required when signing Windows binaries\n' >&2
+    exit 1
+  fi
+  if ! command -v osslsigncode >/dev/null 2>&1; then
+    printf 'Windows signing requires command: osslsigncode\n' >&2
+    exit 1
+  fi
+
+  local timestamp_url=${KORU_WINDOWS_SIGN_TIMESTAMP_URL:-http://timestamp.digicert.com}
+  local cert_file signed_file
+  cert_file=$(mktemp)
+  signed_file=$(mktemp)
+  trap 'rm -f "$cert_file" "$signed_file"' RETURN
+
+  printf '%s' "$KORU_WINDOWS_SIGN_CERT_BASE64" | base64 -d > "$cert_file"
+  osslsigncode sign \
+    -pkcs12 "$cert_file" \
+    -pass "$KORU_WINDOWS_SIGN_CERT_PASSWORD" \
+    -n "Koru" \
+    -i "https://github.com/Tunahanyrd/koru" \
+    -h sha256 \
+    -t "$timestamp_url" \
+    -in "$binary" \
+    -out "$signed_file"
+  mv "$signed_file" "$binary"
+  osslsigncode verify "$binary" >/dev/null
+  rm -f "$cert_file"
+  trap - RETURN
+}
+
+sign_windows_binary "$BUNDLE_DIR/koru.exe"
+sign_windows_binary "$BUNDLE_DIR/koru-cli.exe"
+
 install -m 0644 README.md "$BUNDLE_DIR/README.md"
 install -m 0644 RELEASE_NOTES.md "$BUNDLE_DIR/RELEASE_NOTES.md"
 install -m 0644 LICENSE "$BUNDLE_DIR/LICENSE"
