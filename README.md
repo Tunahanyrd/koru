@@ -63,7 +63,8 @@ koru desktop
 The release workflow is prepared to publish:
 
 - <code>koru-v1.0.0-linux-amd64.tar.gz</code>, with the Linux user installer.
-- <code>koru-v1.0.0-windows-amd64.zip</code>, as a portable Windows bundle.
+- <code>koru-v1.0.0-windows-amd64.zip</code>, with a console-free desktop
+  launcher and a separate CLI binary.
 - <code>koru-v1.0.0-macos-arm64.zip</code> and
   <code>koru-v1.0.0-macos-amd64.zip</code>, as portable macOS bundles.
 
@@ -71,6 +72,12 @@ The Linux candidate targets glibc-based distributions on <code>amd64</code> and
 requires glibc 2.34 or newer, an X11 or Wayland desktop session, and working
 OpenGL/EGL or Vulkan desktop libraries. It is built on Ubuntu 22.04. Windows
 and macOS packages are portable archives, not signed installers.
+
+On Windows, extract the archive and double-click <code>koru.exe</code>. It is a
+GUI-subsystem launcher, so it opens Koru without flashing a Command Prompt
+window. Use <code>koru-cli.exe</code> for terminal commands and diagnostics. On
+Linux, the installed application entry has <code>Terminal=false</code>; running
+<code>koru</code> without a subcommand also launches the desktop interface.
 
 Tesseract is optional. Install it with the language packs you intend to use for
 image OCR:
@@ -110,6 +117,10 @@ koru export --data-dir "$HOME/Documents/Koru Library" 1 ./exports
 ~~~
 
 ## CLI
+
+Linux and macOS use <code>koru</code> for CLI commands. The portable Windows
+bundle uses <code>koru-cli.exe</code> so the default <code>koru.exe</code> can
+remain a console-free desktop launcher.
 
 Common commands:
 
