@@ -96,7 +96,7 @@ jobs:
           }
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache-dependency-path: |
@@ -168,7 +168,7 @@ jobs:
           ref: ${{ needs.verify.outputs.release_tag }}
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache-dependency-path: |
@@ -221,7 +221,7 @@ jobs:
             "dist/koru-${{ needs.verify.outputs.release_tag }}-linux-amd64.tar.gz" \
             "$repro_dir/koru-${{ needs.verify.outputs.release_tag }}-linux-amd64.tar.gz"
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: release-linux-amd64
           path: |
@@ -239,7 +239,7 @@ jobs:
           ref: ${{ needs.verify.outputs.release_tag }}
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache-dependency-path: |
@@ -263,7 +263,7 @@ jobs:
           KORU_WINDOWS_SIGN_TIMESTAMP_URL: ${{ vars.WINDOWS_SIGN_TIMESTAMP_URL }}
         run: bash scripts/package-windows.sh "${{ needs.verify.outputs.release_tag }}"
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: release-windows-amd64
           path: |
@@ -289,7 +289,7 @@ jobs:
           ref: ${{ needs.verify.outputs.release_tag }}
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache-dependency-path: |
@@ -305,7 +305,7 @@ jobs:
           SOURCE_DATE_EPOCH: ${{ needs.verify.outputs.source_date_epoch }}
         run: bash scripts/package-macos.sh "${{ needs.verify.outputs.release_tag }}"
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: release-macos-${{ matrix.goarch }}
           path: |
@@ -326,7 +326,7 @@ jobs:
         with:
           ref: ${{ needs.verify.outputs.release_tag }}
 
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-*
           path: dist
